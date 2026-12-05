@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -376,6 +377,119 @@ func TestAssetFinderFindMatchStopsPaginatingAfterStableMatch(t *testing.T) {
 	}
 	if !finder.ReleasePublishedAt().Equal(time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)) {
 		t.Fatalf("ReleasePublishedAt() = %s", finder.ReleasePublishedAt())
+	}
+}
+
+// releasePage renders one full API page: extra entries first, then filler releases of
+// another product that never match the cua-driver-rs filter.
+func releasePage(extra ...string) string {
+	entries := append([]string{}, extra...)
+	for i := len(entries); i < releasesPerPage; i++ {
+		entries = append(entries, fmt.Sprintf(`{"tag_name":"other-v0.1.%d","created_at":"2026-09-01T00:00:00Z","assets":[]}`, i))
+	}
+	return "[" + strings.Join(entries, ",") + "]"
+}
+
+// countingGetter serves one canned body per page number and records which pages the
+// finder asked for, so a test can assert how far the scan walked.
+type countingGetter struct {
+	pages map[int]string
+	asked []int
+}
+
+func (g *countingGetter) Get(rawURL string) (*http.Response, error) {
+	page := 1
+	if i := strings.Index(rawURL, "&page="); i >= 0 {
+		n, err := strconv.Atoi(rawURL[i+len("&page="):])
+		if err != nil {
+			return nil, fmt.Errorf("bad page in %s: %w", rawURL, err)
+		}
+		page = n
+	}
+	g.asked = append(g.asked, page)
+	body, ok := g.pages[page]
+	if !ok {
+		return nil, fmt.Errorf("unexpected url: %s", rawURL)
+	}
+	return jsonResponse(http.StatusOK, body), nil
+}
+
+func TestAssetFinderFindMatchStopsAfterLookaheadForPrereleaseOnlyProduct(t *testing.T) {
+	// trycua/cua shape: every cua-driver-rs release is marked prerelease and the
+	// repository carries 1259 releases over 13 pages. Two pages may be requested at
+	// most: the one holding the newest match and one page of stable lookahead.
+	getter := &countingGetter{pages: map[int]string{
+		1: releasePage(
+			`{"tag_name":"cua-driver-rs-v0.73.0","prerelease":true,"created_at":"2026-12-01T00:00:00Z","assets":[{"browser_download_url":"https://example.com/newest.zip"}]}`,
+			`{"tag_name":"cua-driver-rs-v0.72.0","prerelease":true,"created_at":"2026-11-30T00:00:00Z","assets":[]}`,
+		),
+		2: releasePage(`{"tag_name":"cua-driver-rs-v0.62.1","prerelease":true,"created_at":"2026-11-01T00:00:00Z","assets":[]}`),
+		3: releasePage(),
+	}}
+	finder := NewAssetFinder("trycua/cua", "tags/PRE:cua-driver-rs-v", false, time.Time{})
+	finder.Getter = getter
+
+	assets, err := finder.Find()
+	if err != nil {
+		t.Fatalf("Find() prerelease-only lookahead: %v", err)
+	}
+	if finder.ReleaseVersion() != "cua-driver-rs-v0.73.0" {
+		t.Fatalf("ReleaseVersion() = %q", finder.ReleaseVersion())
+	}
+	if len(assets) != 1 || assets[0] != "https://example.com/newest.zip" {
+		t.Fatalf("assets = %#v", assets)
+	}
+	if fmt.Sprint(getter.asked) != "[1 2]" {
+		t.Fatalf("requested pages = %v, want [1 2]", getter.asked)
+	}
+}
+
+func TestAssetFinderFindMatchPrefersStableFoundInLookahead(t *testing.T) {
+	getter := &countingGetter{pages: map[int]string{
+		1: releasePage(`{"tag_name":"app-v2.0.0-rc1","prerelease":true,"created_at":"2026-10-06T00:00:00Z","assets":[{"browser_download_url":"https://example.com/rc.tar.gz"}]}`),
+		2: releasePage(`{"tag_name":"app-v1.9.0","prerelease":false,"created_at":"2026-10-01T00:00:00Z","assets":[{"browser_download_url":"https://example.com/stable.tar.gz"}]}`),
+	}}
+	finder := NewAssetFinder("acme/app", "tags/PRE:app-v", false, time.Time{})
+	finder.Getter = getter
+
+	assets, err := finder.Find()
+	if err != nil {
+		t.Fatalf("Find() stable lookahead: %v", err)
+	}
+	if finder.ReleaseVersion() != "app-v1.9.0" {
+		t.Fatalf("ReleaseVersion() = %q, want the stable release", finder.ReleaseVersion())
+	}
+	if len(assets) != 1 || assets[0] != "https://example.com/stable.tar.gz" {
+		t.Fatalf("assets = %#v", assets)
+	}
+	if fmt.Sprint(getter.asked) != "[1 2]" {
+		t.Fatalf("requested pages = %v, want [1 2]", getter.asked)
+	}
+}
+
+func TestAssetFinderFindMatchStableBeyondLookaheadUsesNewestMatch(t *testing.T) {
+	// A stable release that only shows up on page 3 is out of reach by design: the
+	// scan is bounded, so the newest match wins. Documents the trade-off.
+	getter := &countingGetter{pages: map[int]string{
+		1: releasePage(`{"tag_name":"app-v3.0.0-rc1","prerelease":true,"created_at":"2026-10-06T00:00:00Z","assets":[{"browser_download_url":"https://example.com/rc.tar.gz"}]}`),
+		2: releasePage(),
+		3: releasePage(`{"tag_name":"app-v2.9.0","prerelease":false,"created_at":"2026-09-01T00:00:00Z","assets":[{"browser_download_url":"https://example.com/stable.tar.gz"}]}`),
+	}}
+	finder := NewAssetFinder("acme/app", "tags/PRE:app-v", false, time.Time{})
+	finder.Getter = getter
+
+	assets, err := finder.Find()
+	if err != nil {
+		t.Fatalf("Find() beyond lookahead: %v", err)
+	}
+	if finder.ReleaseVersion() != "app-v3.0.0-rc1" {
+		t.Fatalf("ReleaseVersion() = %q, want the newest match", finder.ReleaseVersion())
+	}
+	if len(assets) != 1 || assets[0] != "https://example.com/rc.tar.gz" {
+		t.Fatalf("assets = %#v", assets)
+	}
+	if fmt.Sprint(getter.asked) != "[1 2]" {
+		t.Fatalf("requested pages = %v, want [1 2] (page 3 must not be fetched)", getter.asked)
 	}
 }
 

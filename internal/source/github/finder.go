@@ -110,6 +110,15 @@ func NewAssetFinder(repo, tag string, prerelease bool, minTime time.Time) *Asset
 // for monorepos with long release histories (e.g. 27 pages of 30 become 3).
 const releasesPerPage = 100
 
+// matchLookaheadPages bounds how many pages past the first matching one the scan
+// keeps looking for a stable release. Releases are listed newest-first, so every
+// later page holds older tags: a product that only ever publishes prereleases (the
+// usual shape inside a monorepo, e.g. trycua/cua with 1259 releases / 13 pages)
+// would otherwise walk its whole history just to find out that no stable exists.
+// One extra page keeps "prefer a stable release" meaningful for the common case
+// where a product ships both kinds side by side.
+const matchLookaheadPages = 1
+
 func (f *AssetFinder) Find() ([]string, error) {
 	if f.Getter == nil {
 		return nil, fmt.Errorf("github getter is required")
@@ -260,6 +269,10 @@ func tagMatcher(spec filter.Spec) func(string) bool {
 // A stable tag is preferred. When only prerelease tags match — common when a
 // monorepo marks each product release prerelease so the repository-wide Latest
 // pointer does not jump between products — the newest prerelease is used.
+//
+// The scan stops at a stable match, and also matchLookaheadPages after the first
+// match of any kind, so a prerelease-only product costs two requests instead of a
+// walk over its whole release history.
 func (f *AssetFinder) FindMatch() ([]string, error) {
 	if f.Getter == nil {
 		return nil, fmt.Errorf("github getter is required")
@@ -276,6 +289,8 @@ func (f *AssetFinder) FindMatch() ([]string, error) {
 
 	var newestAny, newestStable *Release
 	staleMatch := false
+	// page of the first match of any kind: the stable-release lookahead counts from here
+	firstMatchPage := 0
 
 	for page := 1; ; page++ {
 		url := fmt.Sprintf("https://api.github.com/repos/%s/releases?per_page=%d&page=%d", f.Repo, releasesPerPage, page)
@@ -333,6 +348,16 @@ func (f *AssetFinder) FindMatch() ([]string, error) {
 		// hold a newer one, so stop paginating instead of walking the whole
 		// monorepo release history every check.
 		if newestStable != nil || (f.Prerelease && newestAny != nil) {
+			break
+		}
+		// Only prereleases matched so far: look a bounded number of pages further
+		// for a stable one, then accept the newest match. Without this a
+		// prerelease-only product costs one request per page of its whole history.
+		if firstMatchPage == 0 && newestAny != nil {
+			firstMatchPage = page
+		}
+		if firstMatchPage > 0 && page >= firstMatchPage+matchLookaheadPages {
+			verbosef("github finder: no stable match within %d page(s) of %q; stopping the scan", matchLookaheadPages, newestAny.Tag)
 			break
 		}
 	}
