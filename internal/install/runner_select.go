@@ -10,6 +10,7 @@ import (
 	"github.com/gookit/goutil/x/ccolor"
 	"github.com/inherelab/eget/internal/filekind"
 	storepkg "github.com/inherelab/eget/internal/installed"
+	"github.com/inherelab/eget/internal/platform"
 )
 
 func (r *InstallRunner) resolveVersionFallback(finder Finder, detector Detector, opts Options, originalErr error) (string, []string, error) {
@@ -60,14 +61,16 @@ func (r *InstallRunner) resolveCandidate(target string, candidates []string, opt
 	}
 
 	previousAssets, _, _ := r.loadInstalled()
-	if previous := previousAssets[storepkg.NormalizeRepoName(target)]; previous != "" {
-		if selected := uniqueCandidateForPreviousAsset(candidates, previous); selected != "" {
+	previousAsset := previousAssets[storepkg.NormalizeRepoName(target)]
+	_, selectionArch := selectionPlatform(opts)
+	if previousAsset != "" {
+		if selected := uniqueCandidateForPreviousAsset(candidates, previousAsset); selected != "" {
 			return selected, nil
 		}
 		for _, candidate := range candidates {
-			if path.Base(candidate) == previous {
+			if path.Base(candidate) == previousAsset {
 				if r.Stderr != nil {
-					ccolor.Fprintf(r.Stderr, "<yellow>Warning: using previous selection '%s' as fallback</>\n", previous)
+					ccolor.Fprintf(r.Stderr, "<yellow>Warning: using previous selection '%s' as fallback</>\n", previousAsset)
 				}
 				return candidate, nil
 			}
@@ -88,7 +91,7 @@ func (r *InstallRunner) resolveCandidate(target string, candidates []string, opt
 			choices[i] = decoded
 		}
 	}
-	choice, err := r.Prompt(candidatePromptTitle(releaseVersion), "Filter assets", choices)
+	choice, err := r.Prompt(candidatePromptTitle(releaseVersion), "Filter assets", choices, defaultCandidateIndex(choices, previousAsset, selectionArch))
 	if err != nil {
 		return "", err
 	}
@@ -96,6 +99,64 @@ func (r *InstallRunner) resolveCandidate(target string, candidates []string, opt
 		return "", fmt.Errorf("selection %d is out of bounds", choice)
 	}
 	return candidates[choice], nil
+}
+
+// defaultCandidateIndex picks what the prompt pre-selects: the asset installed last time when
+// it is still on offer, otherwise the best installable candidate — one built for this
+// architecture first, then an architecture-neutral one, then anything eget can unpack.
+// Pressing Enter then never lands on a release manifest (releases.win.json), on another
+// architecture's build, or on a package format eget cannot handle, which is what choices[0] used
+// to be on repositories that publish those first.
+func defaultCandidateIndex(choices []string, previous, goarch string) int {
+	if previous != "" {
+		for i, choice := range choices {
+			if choice == previous {
+				return i
+			}
+		}
+	}
+
+	wantArch := archAliases(goarch)
+	targetArch, neutral, anyInstallable := -1, -1, -1
+	for i, choice := range choices {
+		if !isInstallableAssetName(choice) {
+			continue
+		}
+		if anyInstallable < 0 {
+			anyInstallable = i
+		}
+		tokens := platformTokens(choice)
+		if len(wantArch) > 0 && platform.HasAnyToken(tokens, wantArch...) {
+			targetArch = i
+			break
+		}
+		if neutral < 0 && !platform.HasAnyToken(tokens, platform.ArchTokens()...) {
+			neutral = i
+		}
+	}
+	switch {
+	case targetArch >= 0:
+		return targetArch
+	case neutral >= 0:
+		return neutral
+	case anyInstallable >= 0:
+		return anyInstallable
+	default:
+		return 0
+	}
+}
+
+// isInstallableAssetName reports whether eget can unpack or run the asset: an archive it has an
+// extractor for, or an executable / installer. Manifests, checksums, signatures and packaging
+// formats it cannot handle (.nupkg) are not.
+func isInstallableAssetName(name string) bool {
+	if filekind.ClassifyAsset(name) != filekind.AssetInstallable {
+		return false
+	}
+	if filekind.IsArchiveFold(name, filekind.ExtSetExtractor) {
+		return true
+	}
+	return filekind.IsExecutableFold(name) || filekind.IsInstallerFold(name)
 }
 
 func candidateBaseNames(candidates []string) []string {
@@ -267,7 +328,7 @@ func (r *InstallRunner) resolveExtractedFile(candidates []ExtractedFile, opts Op
 		choices[i] = candidates[i].String()
 	}
 	choices[len(candidates)] = "all"
-	choice, err := r.Prompt("Select extracted file", "Filter files", choices)
+	choice, err := r.Prompt("Select extracted file", "Filter files", choices, 0)
 	if err != nil {
 		return ExtractedFile{}, false, err
 	}

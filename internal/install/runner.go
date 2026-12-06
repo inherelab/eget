@@ -39,7 +39,11 @@ type assetMetadataFinder interface {
 	AssetMetadata(url string) (id, size int64, updatedAt time.Time, digest string, ok bool)
 }
 
-type PromptFunc func(title, filterPrompt string, choices []string) (int, error)
+// PromptFunc asks the user to pick one of choices. defaultIndex is the entry the prompt
+// pre-selects: the asset installed last time when it is still offered, otherwise the first
+// candidate eget can actually install, so pressing Enter never lands on a release manifest or
+// another architecture's build.
+type PromptFunc func(title, filterPrompt string, choices []string, defaultIndex int) (int, error)
 type ConfirmFunc func(file string) (bool, error)
 
 type InstallRunner struct {

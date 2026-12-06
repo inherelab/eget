@@ -87,7 +87,7 @@ func (s *cliService) webInstallRunner(report *web.TaskReporter, silent bool) (*i
 	runner := install.NewRunner(s.installService)
 	runner.Stdout = newTaskLogWriter(report, "info")
 	runner.Stderr = newTaskLogWriter(report, "error")
-	runner.Prompt = func(title, _ string, choices []string) (int, error) {
+	runner.Prompt = func(title, _ string, choices []string, _ int) (int, error) {
 		return 0, fmt.Errorf("%s: %d assets match, pass \"asset\" to pick one: %s",
 			title, len(choices), strings.Join(choices, ", "))
 	}

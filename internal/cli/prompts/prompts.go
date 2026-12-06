@@ -14,18 +14,20 @@ import (
 )
 
 func Index(choices []string) (int, error) {
-	return Select("Select package resource", "Filter assets", choices)
+	return Select("Select package resource", "Filter assets", choices, 0)
 }
 
-func Select(title, filterPrompt string, choices []string) (int, error) {
-	return runSelectIndex(os.Stdin, os.Stderr, readline.New(), title, filterPrompt, choices)
+// Select renders a filterable list. defaultIndex is pre-selected on open; out of range
+// falls back to the first entry.
+func Select(title, filterPrompt string, choices []string, defaultIndex int) (int, error) {
+	return runSelectIndex(os.Stdin, os.Stderr, readline.New(), title, filterPrompt, choices, defaultIndex)
 }
 
 func MultiSelect(title, filterPrompt string, choices []string) ([]int, error) {
 	return runMultiSelectIndexes(os.Stdin, os.Stderr, readline.New(), title, filterPrompt, choices)
 }
 
-func runSelectIndex(in io.Reader, out io.Writer, be backend.Backend, title, filterPrompt string, choices []string) (int, error) {
+func runSelectIndex(in io.Reader, out io.Writer, be backend.Backend, title, filterPrompt string, choices []string, defaultIndex int) (int, error) {
 	items := make([]interactui.Item, 0, len(choices))
 	for i, choice := range choices {
 		key := strconv.Itoa(i + 1)
@@ -41,7 +43,10 @@ func runSelectIndex(in io.Reader, out io.Writer, be backend.Backend, title, filt
 	selectUI.FilterPrompt = filterPrompt
 	selectUI.PageSize = 12
 	if len(items) > 0 {
-		selectUI.DefaultKey = items[0].Key
+		if defaultIndex < 0 || defaultIndex >= len(items) {
+			defaultIndex = 0
+		}
+		selectUI.DefaultKey = items[defaultIndex].Key
 	}
 
 	result, err := selectUI.RunWithIO(context.Background(), be, in, out)
