@@ -58,6 +58,10 @@ func TestProxyFuncForSkipsExcludedHost(t *testing.T) {
 	}{
 		{name: "exact host", url: "https://github.com/owner/repo", want: nil},
 		{name: "subdomain", url: "https://api.github.com/repos/owner/repo", want: nil},
+		{name: "loopback", url: "http://127.0.0.1:18067/repro67.zip", want: nil},
+		{name: "loopback ipv6", url: "http://[::1]:18067/repro67.zip", want: nil},
+		{name: "localhost name", url: "http://localhost:18067/repro67.zip", want: nil},
+		{name: "private ip", url: "https://192.168.1.10/api/v1/versions", want: nil},
 		{name: "non excluded", url: "https://example.com/file.zip", want: mustParseURLForTest("http://127.0.0.1:7890")},
 	}
 
@@ -68,6 +72,41 @@ func TestProxyFuncForSkipsExcludedHost(t *testing.T) {
 			assert.Eq(t, tt.want, got)
 		})
 	}
+}
+
+func TestProxyFuncForBypassesDirectHostWithEnvProxy(t *testing.T) {
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:7890")
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:7890")
+	t.Setenv("NO_PROXY", "")
+
+	proxyFunc, err := ProxyFuncFor("", nil)
+	assert.NoErr(t, err)
+
+	cases := []struct {
+		name string
+		url  string
+		want *url.URL
+	}{
+		{name: "loopback", url: "http://127.0.0.1:18067/repro67.zip", want: nil},
+		{name: "private ip", url: "https://10.1.2.3/api/v1/versions", want: nil},
+		{name: "public", url: "https://example.com/file.zip", want: mustParseURLForTest("http://127.0.0.1:7890")},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := proxyFunc(httptest.NewRequest(http.MethodGet, tt.url, nil))
+			assert.NoErr(t, err)
+			assert.Eq(t, tt.want, got)
+		})
+	}
+}
+
+func TestShouldUseConfiguredProxyURLSkipsDirectHost(t *testing.T) {
+	const proxyURL = "http://127.0.0.1:7890"
+
+	assert.False(t, shouldUseConfiguredProxyURL(mustParseURLForTest("http://127.0.0.1:18067/file.zip"), proxyURL, nil))
+	assert.False(t, shouldUseConfiguredProxyURL(mustParseURLForTest("https://192.168.1.10/file.zip"), proxyURL, nil))
+	assert.True(t, shouldUseConfiguredProxyURL(mustParseURLForTest("https://example.com/file.zip"), proxyURL, nil))
 }
 
 func TestGetWithOptionsSkipsProxyNoticeForExcludedGitHubAPI(t *testing.T) {

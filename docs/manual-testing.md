@@ -159,7 +159,7 @@ Compress-Archive -Path tmp/repro67/* -DestinationPath tmp/repro67.zip -Force
 # 2) 本地 HTTP（用后台任务跑，工作目录必须是 tmp/）
 python -m http.server 18067 --bind 127.0.0.1
 
-# 3) 关键：访问 127.0.0.1 必须绕过代理
+# 3) 回环地址已自动直连；保留 NO_PROXY 无害，也可省掉
 $env:NO_PROXY = '127.0.0.1,localhost'
 ```
 
@@ -181,7 +181,7 @@ $zip = 'http://127.0.0.1:18067/repro67.zip'
 
 坑位记录：
 
-- 主机设置了 `http_proxy` 时，请求 `127.0.0.1` 会被代理转发并返回 502，必须 `NO_PROXY`（本次踩过）。
+- 早期版本在主机设置了 `http_proxy` 时，请求 `127.0.0.1` 会被代理转发并返回 502，必须 `NO_PROXY`（本次踩过）；现在回环/私网目标自动直连（见 `docs/config.md` 的代理说明）。
 - 同一 URL 会命中包缓存（输出 ` - Using cached file repro67-...zip`），改了 zip 内容要用新文件名或 `eget cache clean --pkg --all`。
 - API 结果也会缓存（`- Using api_cache file: api.github.com-repos-...json`），改了构造记录却看不到变化时先清：`eget cache clean --api --all`。
 - `Compress-Archive` 会带上目录结构，验证“归档内路径匹配”时正好可用。

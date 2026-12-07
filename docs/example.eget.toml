@@ -12,6 +12,7 @@ sdk_target = "~/.local/sdks"
 sdk_ext_map = { windows = "zip", linux = "tar.gz", darwin = "tar.gz" }
 
 # 首选全局 HTTP 层代理配置；global.proxy_url 仍作为旧版 fallback 支持。
+# 回环/localhost、私网与链路本地地址始终直连，无需写进 exclude。
 [http_proxy]
 url = ""
 exclude = []

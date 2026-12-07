@@ -199,6 +199,8 @@ exclude = ["mydev.com", "*.corp.local", "10.0.0.0/8"]
 
 app 级 `--no-proxy` 选项会在单次运行中禁用配置代理。`NO_PROXY=1`、`NO_PROXY=true`、`NO_PROXY=yes` 或 `NO_PROXY=on` 也会禁用配置代理。其他逗号分隔的 `NO_PROXY` 值，例如 `NO_PROXY=mydev.com,*.corp.local`，会合并到 `exclude`。
 
+请求 `localhost`、回环地址、私网地址（RFC 1918 与 IPv6 ULA）和链路本地地址时始终直连：无论代理来自配置还是环境变量，都不需要额外写 `exclude` 规则，本地服务与局域网镜像可直接访问。
+
 未配置 `[http_proxy]` 时仍会读取 `global.proxy_url` 作为旧版 fallback。`[http_proxy]` 是首选配置，并且存在时优先于 `global.proxy_url`。
 
 ## API Cache

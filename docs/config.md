@@ -210,6 +210,8 @@ Fields:
 
 The app-level `--no-proxy` option disables configured HTTP proxy settings for one run. `NO_PROXY=1`, `NO_PROXY=true`, `NO_PROXY=yes`, or `NO_PROXY=on` also disables configured proxy settings. Other comma-separated `NO_PROXY` values, such as `NO_PROXY=mydev.com,*.corp.local`, are merged into `exclude`.
 
+Requests to `localhost` names, loopback addresses, private addresses (RFC 1918 and IPv6 ULA) and link-local addresses always go direct, whether the proxy comes from the config or from the environment, so local servers and LAN mirrors work without extra `exclude` rules.
+
 `global.proxy_url` is still read as a legacy fallback when `[http_proxy]` is not configured. `[http_proxy]` is preferred and wins over `global.proxy_url` when present.
 
 ## API Cache

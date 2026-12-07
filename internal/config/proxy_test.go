@@ -188,3 +188,36 @@ func TestProxyExcludedMatchesRules(t *testing.T) {
 func TestProxyExcludedIgnoresStarRule(t *testing.T) {
 	assert.False(t, ProxyExcluded("github.com", []string{"*"}))
 }
+
+func TestIsDirectHost(t *testing.T) {
+	cases := []struct {
+		host string
+		want bool
+	}{
+		{"127.0.0.1", true},
+		{"127.0.0.1:18067", true},
+		{"[::1]:8080", true},
+		{"::1", true},
+		{"localhost", true},
+		{"localhost:18067", true},
+		{"dev.localhost", true},
+		{"10.2.3.4", true},
+		{"192.168.1.10:3306", true},
+		{"172.16.0.9", true},
+		{"169.254.1.1", true},
+		{"0.0.0.0", true},
+		{"fe80::3b3c:ca9b:837c:e55a%12", true},
+		{"fd00::1", true},
+		{"api.github.com", false},
+		{"gh.felicity.ac.cn", false},
+		{"8.8.8.8", false},
+		{"mylocalhost", false},
+		{"", false},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.host, func(t *testing.T) {
+			assert.Eq(t, tt.want, IsDirectHost(tt.host))
+		})
+	}
+}

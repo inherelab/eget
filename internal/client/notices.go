@@ -70,7 +70,7 @@ func shouldUseConfiguredProxyURL(parsed *url.URL, proxyURL string, exclude []str
 	if parsed == nil {
 		return false
 	}
-	return !config.ProxyExcluded(parsed.Host, exclude)
+	return !config.IsDirectHost(parsed.Host) && !config.ProxyExcluded(parsed.Host, exclude)
 }
 
 func setDownloadNoticeURLForRequest(rawURL string) func() {

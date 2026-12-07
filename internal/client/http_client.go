@@ -39,6 +39,9 @@ func ProxyFuncFor(proxyURL string, exclude []string) (func(*http.Request) (*url.
 	if proxyURL == "" {
 		proxyFunc := httpproxy.FromEnvironment().ProxyFunc()
 		return func(req *http.Request) (*url.URL, error) {
+			if config.IsDirectHost(req.URL.Host) {
+				return nil, nil
+			}
 			return proxyFunc(req.URL)
 		}, nil
 	}
@@ -47,7 +50,8 @@ func ProxyFuncFor(proxyURL string, exclude []string) (func(*http.Request) (*url.
 		return nil, fmt.Errorf("invalid proxy_url %q: %w", proxyURL, err)
 	}
 	return func(req *http.Request) (*url.URL, error) {
-		if config.ProxyExcluded(req.URL.Host, exclude) {
+		// 回环/私网目标永远直连，无论代理来自配置还是环境变量
+		if config.IsDirectHost(req.URL.Host) || config.ProxyExcluded(req.URL.Host, exclude) {
 			return nil, nil
 		}
 		return parsed, nil

@@ -2,6 +2,7 @@ package config
 
 import (
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 )
@@ -92,6 +93,24 @@ func ProxyExcluded(host string, rules []string) bool {
 		}
 	}
 	return false
+}
+
+// IsDirectHost 判断 host 是否必须直连、绕过代理：本机回环、localhost 名字、
+// 私网与链路本地地址都在本机或局域网内可达，走外部代理只会失败（例如本地 HTTP 服务 502）。
+func IsDirectHost(host string) bool {
+	hostName, _ := splitHostPort(strings.ToLower(strings.TrimSpace(host)))
+	if hostName == "" {
+		return false
+	}
+	if hostName == "localhost" || strings.HasSuffix(hostName, ".localhost") {
+		return true
+	}
+	// 带 zone 的 IPv6（fe80::1%eth0）也能解析，zone 不参与判断
+	addr, err := netip.ParseAddr(hostName)
+	if err != nil {
+		return false
+	}
+	return addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsUnspecified()
 }
 
 func proxyRuleMatchesHost(hostName, ruleHost string) bool {
