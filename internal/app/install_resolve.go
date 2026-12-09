@@ -283,7 +283,7 @@ func (s Service) resolveInstallOptionsWithConfig(cfg *cfgpkg.File, target string
 		cacheVersion = cli.CacheVersion
 	}
 
-	return install.Options{
+	opts := install.Options{
 		Tag:              merged.Tag,
 		TagPolicy:        merged.TagPolicy,
 		Prerelease:       merged.Prerelease,
@@ -355,7 +355,12 @@ func (s Service) resolveInstallOptionsWithConfig(cfg *cfgpkg.File, target string
 			InstallArgs:         append([]string(nil), merged.InstallArgs...),
 		},
 		DisableSSL: merged.DisableSSL,
-	}, nil
+	}
+	// DisableExternalToken 不参与配置 merge，必须单独透传：漏掉会让 install/download/
+	// update/update --self 重新复用本地 gh/git 登录（GitHub issue #68）。
+	opts.DisableExternalToken = cli.DisableExternalToken ||
+		(cfg.Global.DisableExternalToken != nil && *cfg.Global.DisableExternalToken)
+	return opts, nil
 }
 
 func shouldIgnoreUpdateVersionTag(cli install.Options, tag, policy string) bool {

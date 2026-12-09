@@ -631,3 +631,13 @@ func TestUpdateAllPackagesUsesAutoBatchConcurrency(t *testing.T) {
 	}
 	assert.Eq(t, 3, installer.currentMaxActive())
 }
+
+func TestApplyConfigNetworkOptionsKeepsDisableExternalToken(t *testing.T) {
+	on := true
+	cfg := cfgpkg.NewFile()
+	cfg.Global.DisableExternalToken = &on
+
+	assert.True(t, applyConfigNetworkOptions(cfg, install.Options{}).DisableExternalToken)
+	assert.True(t, applyConfigNetworkOptions(cfg, install.Options{DisableExternalToken: true}).DisableExternalToken)
+	assert.False(t, applyConfigNetworkOptions(cfgpkg.NewFile(), install.Options{}).DisableExternalToken)
+}

@@ -242,6 +242,9 @@ func applyConfigNetworkOptions(cfg *cfgpkg.File, opts install.Options) install.O
 	if len(opts.GhproxyFallbacks) == 0 && len(cfg.Ghproxy.Fallbacks) > 0 {
 		opts.GhproxyFallbacks = append([]string(nil), cfg.Ghproxy.Fallbacks...)
 	}
+	if cfg.Global.DisableExternalToken != nil && *cfg.Global.DisableExternalToken {
+		opts.DisableExternalToken = true
+	}
 	return opts
 }
 

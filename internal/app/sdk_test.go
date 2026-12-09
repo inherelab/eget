@@ -198,3 +198,18 @@ func TestNewDefaultSDKServiceLoadsConfigWhenNil(t *testing.T) {
 
 	assert.Eq(t, filepath.Join(cacheDir, "sdk-index"), service.IndexCache.Dir)
 }
+
+func TestNewDefaultSDKServiceDisableExternalToken(t *testing.T) {
+	t.Setenv("NO_PROXY", "")
+
+	for _, want := range []bool{true, false} {
+		disabled := want
+		cfg := cfgpkg.NewFile()
+		cfg.Global.DisableExternalToken = &disabled
+
+		service, err := NewDefaultSDKService(cfg)
+
+		assert.NoErr(t, err)
+		assert.Eq(t, want, service.ClientOpts.DisableExternalToken)
+	}
+}

@@ -95,3 +95,35 @@ func TestResolveInstallOptionsUsesGlobalUserAgent(t *testing.T) {
 
 	assert.Eq(t, "custom-agent/1.0", opts.UserAgent)
 }
+
+func TestResolveInstallOptionsKeepsDisableExternalToken(t *testing.T) {
+	on, off := true, false
+	cases := []struct {
+		name   string
+		config *bool
+		cli    install.Options
+		want   bool
+	}{
+		{name: "config true", config: &on, want: true},
+		{name: "config false", config: &off, want: false},
+		{name: "config unset", want: false},
+		{name: "caller true", cli: install.Options{DisableExternalToken: true}, want: true},
+	}
+
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := cfgpkg.NewFile()
+			cfg.Global.DisableExternalToken = tt.config
+			svc := Service{
+				LoadConfig: func() (*cfgpkg.File, error) {
+					return cfg, nil
+				},
+			}
+
+			opts, err := svc.resolveInstallOptions("owner/repo", tt.cli, false)
+
+			assert.NoErr(t, err)
+			assert.Eq(t, tt.want, opts.DisableExternalToken)
+		})
+	}
+}

@@ -87,5 +87,8 @@ func sdkClientOptionsFromConfig(cfg *cfgpkg.File, noProxyOpt ...bool) client.Opt
 	if cfg.Global.GithubToken != nil {
 		opts.GithubToken = *cfg.Global.GithubToken
 	}
+	if cfg.Global.DisableExternalToken != nil {
+		opts.DisableExternalToken = *cfg.Global.DisableExternalToken
+	}
 	return opts
 }
