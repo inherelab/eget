@@ -43,7 +43,9 @@ func applyModTime(path string, modTime time.Time) error {
 
 func modeFrom(fname string, mode fs.FileMode) fs.FileMode {
 	if isExec(fname, mode) {
-		return mode | 0o111
+		// 0o200: archives such as protoc's ship executables as r-xr-xr-x, and a
+		// read-only target cannot be truncated by the next update (issue #69).
+		return mode | 0o111 | 0o200
 	}
 	return mode
 }
