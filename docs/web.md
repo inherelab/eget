@@ -1,6 +1,6 @@
 # eget web 控制台
 
-`eget web` 启动一个本地 HTTP 服务，在浏览器里查看并操作 eget：包列表、过期检查、更新、卸载、缓存管理、SDK 与外部管理器，同时对外提供缓存镜像协议。
+`eget web` 启动一个本地 HTTP 服务，在浏览器里查看并操作 eget：包列表、过期检查、更新、卸载、缓存管理、SDK 与外部管理器，同时对外提供缓存镜像协议。别名：`eget serve` 等价于 `eget web`。
 
 > 本页对应当前已交付的范围（服务骨架 + 只读视图 + 缓存镜像接管）。任务引擎、更新/卸载/安装等写入接口见 `docs/superpowers/specs/2026-09-23-web-console-design.md` 的分阶段计划。
 
@@ -10,6 +10,7 @@
 eget web                    # http://127.0.0.1:8787，自动生成 token 并打印
 eget web --open             # 启动后用浏览器打开（URL 带 token，首访后转为 cookie）
 eget web -p 0               # 随机端口，实际地址在启动信息里
+eget serve                  # 别名，等价于 eget web
 ```
 
 ## 选项

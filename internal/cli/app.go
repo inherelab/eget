@@ -257,15 +257,16 @@ type flagSpec struct {
 }
 
 var commandAliases = map[string]string{
-	"i":   "install",
-	"ins": "install",
-	"dl":  "download",
-	"uni": "uninstall",
-	"rm":  "uninstall",
-	"ls":  "list",
-	"up":  "update",
-	"cfg": "config",
-	"q":   "query",
+	"i":     "install",
+	"ins":   "install",
+	"dl":    "download",
+	"uni":   "uninstall",
+	"rm":    "uninstall",
+	"ls":    "list",
+	"up":    "update",
+	"cfg":   "config",
+	"q":     "query",
+	"serve": "web",
 }
 
 var commandFlagSpecs = map[string]flagSpec{

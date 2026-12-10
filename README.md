@@ -211,7 +211,7 @@ token = "<the token>"
 allow_host = ["*"]
 ```
 
-> `eget cache serve` was removed; its capabilities moved into `eget web`. Option mapping (`--root` → `--cache-root`, `--no-index` → `--no-cache-index`, ...) and the changed defaults are documented in [docs/web.md](docs/web.md).
+> `eget cache serve` was removed; its capabilities moved into `eget web`. `eget serve` is an alias of `eget web`. Option mapping (`--root` → `--cache-root`, `--no-index` → `--no-cache-index`, ...) and the changed defaults are documented in [docs/web.md](docs/web.md).
 
 Enable a client to try the cache mirror before origin downloads (note the new default port):
 

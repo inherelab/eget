@@ -28,6 +28,7 @@ func newWebCmd(handler CommandHandler) (*gcli.Command, func()) {
 	// flag is registered, not on each parse.
 	opts := &WebOptions{Port: web.DefaultPort}
 	cmd := gcli.NewCommand("web", "Serve the eget web console over HTTP")
+	cmd.Aliases = []string{"serve"}
 	cmd.Help = `<info>Examples</>:
   eget web
   eget web --open

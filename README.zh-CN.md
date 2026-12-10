@@ -211,7 +211,7 @@ token = "<the token>"
 allow_host = ["*"]
 ```
 
-> `eget cache serve` 已删除，能力并入 `eget web`。选项对照（`--root` → `--cache-root`、`--no-index` → `--no-cache-index` 等）与默认值差异见 [docs/web.md](docs/web.md)。
+> `eget cache serve` 已删除，能力并入 `eget web`；`eget serve` 是 `eget web` 的别名。选项对照（`--root` → `--cache-root`、`--no-index` → `--no-cache-index` 等）与默认值差异见 [docs/web.md](docs/web.md)。
 
 客户端开启回源前优先尝试 cache mirror（注意默认端口已变为 8787）：
 
