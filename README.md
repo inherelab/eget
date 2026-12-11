@@ -21,6 +21,7 @@
 
 - Multi-source installs: install or download binaries from GitHub, GitLab, Gitea/Forgejo, SourceForge, direct download URLs, and local files.
 - Automatic selection and extraction: filter release assets by OS/arch, keyword, or regex, with SHA-256 verification and common archive extraction.
+- GUI app installs: handle Windows installers (`.exe` / `.msi`, interactive, or unattended via `--silent` with MSI `/qn`) and macOS `.app` bundles; portable apps default to `global.gui_target`.
 - Managed package workflow: use `add`, `list`, `update`, and `uninstall` to manage frequently used tools, record install state, and check batch updates.
 - SDK downloads: install versioned SDK archives such as Go and Node with index cache, resumable downloads, and a separate SDK installed store.
 - Concurrent downloads: automatically split large files into HTTP Range chunks for parallel download, and run package downloads concurrently when installing or updating all packages.
@@ -446,6 +447,7 @@ The target argument accepted by `install` and `download` can be:
 - `--batch N`: Control package task concurrency for `install --all`. `0` means auto, `1` means serial, and values greater than `1` process up to that many packages at once.
 - `--gui`: Install as a GUI application; with `--add`, persist `is_gui = true`. Installer-like assets selected without `--gui` prompt before launch and also persist `is_gui = true` when confirmed with `--add`.
 - `--install-mode portable|installer`: Override GUI install mode for this run. By default, `--gui` treats selected `.exe` / `.msi` files as installers unless the selected asset or extracted file name contains `portable`.
+- `--silent`: Run the GUI installer unattended: MSI uses `/qn`; EXE installers keep their own flags (they differ per project, set them with `install_args` in the package config when needed).
 - `--name`: Override the managed package name; for single executable assets, it also acts as the default output-name hint.
 - `--track-tag`: Persist the selected tag so `update` follows it instead of the repository `latest`. A version tag is pinned to that exact tag; a tag pattern re-resolves the newest match.
 
