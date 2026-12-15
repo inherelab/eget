@@ -34,8 +34,14 @@ func writeReaderWithModTime(r io.Reader, rename string, mode fs.FileMode, modTim
 	return applyModTime(rename, modTime)
 }
 
+// minArchiveModTime is the earliest timestamp FAT/exFAT volumes can store (zip
+// archives share the same floor). Many tarballs record the Unix epoch for every
+// entry; writing that time back fails on such volumes with Windows
+// ERROR_INVALID_PARAMETER and used to abort the rest of the extraction.
+var minArchiveModTime = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
+
 func applyModTime(path string, modTime time.Time) error {
-	if modTime.IsZero() {
+	if modTime.IsZero() || modTime.Before(minArchiveModTime) {
 		return nil
 	}
 	return os.Chtimes(path, modTime, modTime)
