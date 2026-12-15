@@ -79,9 +79,11 @@ eget install --extract-all --rename "codex-x86_64-pc-windows-msvc.exe=codex.exe"
 eget download --extract-all --strip-components 1 --asset "windows,zip" ventoy/Ventoy
 # 安装到指定目录
 eget install --to ~/.local/bin/fzf junegunn/fzf
+# 安装时自动去掉文件名里的版本号后缀（clang-format-23.exe -> clang-format.exe）
+eget install --add --name clang-format --tag "PRE:llvm-" --asset clang-format --track-tag cpp-linter/clang-tools-static-binaries
 ```
 
-**同一仓库多条产品发布流与 bundle 归档**:
+**同一仓库多条产品发布流、bundle 归档与批量下载**:
 
 ```bash
 # 仓库把每个产品单独发一个 release 时，用标签模式跟踪其中一个流。
@@ -91,6 +93,13 @@ eget install --add --name oxfmt --tag "PRE:oxfmt_" --track-tag oxc-project/oxc
 # 一个 release 用 bundle 归档打包了多个工具时，下载 bundle 只解开需要的文件。
 eget download --tag "PRE:llvm-" --asset "clang-tools-23,windows-amd64" \
   --file "clang-format.exe,clang-tidy.exe" --to ./llvm-tools cpp-linter/clang-tools-static-binaries
+
+# 同一个 release 把每个工具作为独立资产发布时，一次下载目标平台匹配的全部资产；
+# --rename 把每个文件的版本号后缀去掉。
+eget download --tag "PRE:llvm-" --all-assets \
+  --asset "REG:^(clang-format|llvm-cov|llvm-profdata)-" \
+  --rename "clang-format-*.exe=clang-format.exe,llvm-cov-*.exe=llvm-cov.exe,llvm-profdata-*.exe=llvm-profdata.exe" \
+  --to ./llvm-tools cpp-linter/clang-tools-static-binaries
 ```
 
 **安装 SourceForge 项目**:
@@ -432,6 +441,7 @@ eget config set global.target ~/.local/bin
 - `--chunk N`: 控制单个下载文件的 HTTP Range 分片并发。`0` 表示自动，`1` 表示单连接下载，大于 `1` 表示最多使用该数量的分片。
 - `--quiet`: 精简常规输出。
 - `--select-first`: 存在多个资源候选时不进入交互，自动选择第一项。候选顺序就是 release 里的资源顺序，不做版本号排序：同一个 release 里列了同一工具多个版本时（如 `clang-format-12` ... `clang-format-23`），请用 `--asset` 限到具体版本（如 `--asset clang-format-23`），不要指望 `--select-first` 选到最新版。
+- `--all-assets`: 仅 `download` 可用。不收敛到单个资产，而是下载通过 `--asset` 过滤且同时匹配目标 OS 与架构的全部资产；不做仅 OS 匹配或跨平台兑底，同 OS 变体（如 gnu 与 musl）都会保留。`--to` 必须是目录：未设置表示当前目录，尚不存在且文件名无扩展名的路径会创建目录，已存在的文件或带扩展名的路径会报错。每个资产先输出到 staging 目录，只有与同批先前资产的产出路径不冲突时才移入 `--to`；冲突或失败的资产会被列出，其余资产继续，最后以非零退出码结束。不能与 `--select-first` 或 `--fallback-versions` 组合。
 
 `install` 和 `download` 还支持 GitHub 目标的 `--prerelease` / `-p`。使用默认 latest 时，会把预发布版本也纳入最新版本选择。当仓库完全没有稳定版 release 时，默认 `latest` 也会回退到最新的已发布版本，因此不加 `-p` 也能安装和检查更新；除此之外的 API 失败（限流、鉴权、网络等）仍会正常报错。
 
@@ -449,7 +459,7 @@ eget config set global.target ~/.local/bin
 - `--gui`: 按 GUI 应用安装；配合 `--add` 时会持久化 `is_gui = true`。未传 `--gui` 但确认启动疑似安装器时，配合 `--add` 也会持久化 `is_gui = true`。
 - `--install-mode portable|installer`: 覆盖本次 GUI 安装模式。默认情况下，`--gui` 会把最终选中的 `.exe` / `.msi` 当作安装器；文件名包含 `portable` 时自动切换为免安装模式。
 - `--silent`: 无人值守运行 GUI 安装器：MSI 使用 `/qn`，EXE 安装器沿用自身参数（静默参数各家不同，需要时在包配置里用 `install_args` 指定）。
-- `--name`: 指定托管包名；对于单文件可执行资产，也会作为默认输出文件名提示。
+- `--name`: 指定托管包名；对于单文件可执行资产，也会作为默认输出文件名提示。名称后紧接的版本号 token 会被自动去掉，因此 `--name clang-format` 会把 `clang-format-23_windows-amd64.exe` 安装为 `clang-format.exe`。
 - `--track-tag`: 持久化所选标签，使 `update` 跟随它而不是仓库 `latest`。版本标签会钉住该精确标签；标签模式会重新解析最新匹配。
 
 `update` 支持选项：

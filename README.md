@@ -79,9 +79,11 @@ eget install --extract-all --rename "codex-x86_64-pc-windows-msvc.exe=codex.exe"
 eget download --extract-all --strip-components 1 --asset "windows,zip" ventoy/Ventoy
 # Install to a custom directory
 eget install --to ~/.local/bin/fzf junegunn/fzf
+# Drop a version suffix from the installed binary name (clang-format-23.exe -> clang-format.exe)
+eget install --add --name clang-format --tag "PRE:llvm-" --asset clang-format --track-tag cpp-linter/clang-tools-static-binaries
 ```
 
-**Multi-product releases and bundle archives**:
+**Multi-product releases, bundle archives and batch downloads**:
 
 ```bash
 # A repo that publishes each product as its own release: follow the oxfmt stream.
@@ -91,6 +93,13 @@ eget install --add --name oxfmt --tag "PRE:oxfmt_" --track-tag oxc-project/oxc
 # One release carrying many tools: download the bundle asset and unpack only the listed files.
 eget download --tag "PRE:llvm-" --asset "clang-tools-23,windows-amd64" \
   --file "clang-format.exe,clang-tidy.exe" --to ./llvm-tools cpp-linter/clang-tools-static-binaries
+
+# The same release ships each tool as a separate asset: download every matching asset
+# for the target platform in one run; --rename drops the version suffix from each file.
+eget download --tag "PRE:llvm-" --all-assets \
+  --asset "REG:^(clang-format|llvm-cov|llvm-profdata)-" \
+  --rename "clang-format-*.exe=clang-format.exe,llvm-cov-*.exe=llvm-cov.exe,llvm-profdata-*.exe=llvm-profdata.exe" \
+  --to ./llvm-tools cpp-linter/clang-tools-static-binaries
 ```
 
 **Install a SourceForge project**:
@@ -443,6 +452,7 @@ The target argument accepted by `install` and `download` can be:
 - `--chunk N`: Control HTTP Range chunk concurrency for one downloaded file. `0` means auto, `1` means single-connection download, and values greater than `1` request up to that many chunks.
 - `--quiet`: Reduce normal output.
 - `--select-first`: Select the first asset when multiple candidates remain without prompting. Candidates keep the release's asset order, which is not a version sort: when one release lists several versions of the same tool (for example `clang-format-12` ... `clang-format-23`), narrow the choice with `--asset` such as `--asset clang-format-23` instead of relying on `--select-first` to land on the newest one.
+- `--all-assets`: `download` only. Download every asset left by the `--asset` filters that matches both the target OS and arch instead of picking one; there is no os-only or cross-platform fallback, and same-OS variants (for example gnu and musl) are all kept. `--to` must be a directory: unset means the current directory, a missing path without a file extension is created, and a file or a name with an extension is rejected. Each asset is processed into a staging directory first and its outputs are moved into `--to` only when they collide with no output another asset of this batch already produced; a colliding or failing asset is reported, the remaining assets continue, and the command exits non-zero. Cannot be combined with `--select-first` or `--fallback-versions`.
 
 `install` and `download` also support `--prerelease` / `-p` for GitHub targets. With the default latest tag, it selects the newest release including prereleases. When a repository has no stable release at all, the default `latest` also resolves to its newest published release, so the target stays installable and updatable without `-p`; API failures other than that "no stable release" 404 are still reported.
 
@@ -461,7 +471,7 @@ The target argument accepted by `install` and `download` can be:
 - `--gui`: Install as a GUI application; with `--add`, persist `is_gui = true`. Installer-like assets selected without `--gui` prompt before launch and also persist `is_gui = true` when confirmed with `--add`.
 - `--install-mode portable|installer`: Override GUI install mode for this run. By default, `--gui` treats selected `.exe` / `.msi` files as installers unless the selected asset or extracted file name contains `portable`.
 - `--silent`: Run the GUI installer unattended: MSI uses `/qn`; EXE installers keep their own flags (they differ per project, set them with `install_args` in the package config when needed).
-- `--name`: Override the managed package name; for single executable assets, it also acts as the default output-name hint.
+- `--name`: Override the managed package name; for single executable assets, it also acts as the default output-name hint. A trailing version token after that hint is trimmed, so `--name clang-format` installs `clang-format-23_windows-amd64.exe` as `clang-format.exe`.
 - `--track-tag`: Persist the selected tag so `update` follows it instead of the repository `latest`. A version tag is pinned to that exact tag; a tag pattern re-resolves the newest match.
 
 `update` options:
