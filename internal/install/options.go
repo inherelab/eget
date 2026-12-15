@@ -58,6 +58,7 @@ type Options struct {
 	StripComponents      int
 	Quiet                bool
 	SelectFirst          bool
+	AllAssets            bool
 	DownloadOnly         bool
 	FallbackVersions     int
 	Retries              int

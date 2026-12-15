@@ -116,6 +116,28 @@ func (s Service) DownloadTarget(target string, opts install.Options) (RunResult,
 	return s.Runner.Run(runTarget, opts)
 }
 
+// DownloadAllTarget downloads every asset left by the asset filters and the
+// target platform into one directory (`download --all-assets`).
+func (s Service) DownloadAllTarget(target string, opts install.Options) ([]RunResult, error) {
+	if err := validateRawConcurrencyOptions(opts); err != nil {
+		return nil, err
+	}
+	runTarget, _, opts, err := s.resolveInstallRequest(target, opts, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateConcurrencyOptions(opts); err != nil {
+		return nil, err
+	}
+	opts = normalizeExtractionOptions(opts)
+	opts.DownloadOnly = opts.ExtractFile == "" && !opts.All
+	multi, ok := s.Runner.(install.MultiRunner)
+	if !ok {
+		return nil, fmt.Errorf("this runner does not support --all-assets")
+	}
+	return multi.RunAll(runTarget, opts)
+}
+
 func (s Service) now() time.Time {
 	if s.Now != nil {
 		return s.Now()

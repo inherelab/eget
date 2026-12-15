@@ -62,7 +62,12 @@ func (s *cliService) handle(name string, options any) error {
 		return nil
 	case "download":
 		opts := options.(*DownloadOptions)
-		_, err := s.appService.DownloadTarget(opts.Target, s.applyGlobalFlags(installOptionsFromDownload(opts)))
+		downloadOpts := s.applyGlobalFlags(installOptionsFromDownload(opts))
+		if opts.AllAssets {
+			_, err := s.appService.DownloadAllTarget(opts.Target, downloadOpts)
+			return err
+		}
+		_, err := s.appService.DownloadTarget(opts.Target, downloadOpts)
 		return err
 	case "add":
 		opts := options.(*AddOptions)

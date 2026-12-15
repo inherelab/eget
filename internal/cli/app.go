@@ -275,7 +275,7 @@ var commandFlagSpecs = map[string]flagSpec{
 		values: setOf("tag", "system", "to", "file", "asset", "a", "rename", "name", "install-mode", "imode", "strip-components", "fallback-versions", "retries", "chunk", "batch"),
 	},
 	"download": {
-		bools:  setOf("source", "prerelease", "p", "extract-all", "ea", "quiet", "select-first", "ghproxy"),
+		bools:  setOf("source", "prerelease", "p", "extract-all", "ea", "quiet", "select-first", "all-assets", "ghproxy"),
 		values: setOf("tag", "system", "to", "file", "asset", "a", "rename", "strip-components", "fallback-versions", "retries", "chunk"),
 	},
 	"add": {

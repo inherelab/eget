@@ -32,3 +32,15 @@ func TestNormalizeInstallMode(t *testing.T) {
 		})
 	}
 }
+
+func TestInstallOptionsFromDownloadCarriesAllAssets(t *testing.T) {
+	t.Run("enabled", func(t *testing.T) {
+		opts := installOptionsFromDownload(&DownloadOptions{AllAssets: true, Target: "owner/repo"})
+		assert.True(t, opts.AllAssets)
+	})
+
+	t.Run("disabled by default", func(t *testing.T) {
+		opts := installOptionsFromDownload(&DownloadOptions{Target: "owner/repo"})
+		assert.False(t, opts.AllAssets)
+	})
+}

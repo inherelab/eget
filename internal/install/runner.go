@@ -113,26 +113,10 @@ func (r *InstallRunner) Run(target string, opts Options) (RunResult, error) {
 		output = io.Discard
 	}
 
-	finder, tool, err := r.Service.SelectFinder(target, &opts)
+	finder, tool, assets, err := r.openTarget(target, &opts, output)
 	if err != nil {
 		return RunResult{}, err
 	}
-	if opts.CacheName == "" {
-		opts.CacheName = tool
-	}
-	targetKind := DetectTargetKind(target)
-	ccolor.Fprintf(output, "🚀 %s <info>%s</> from <info>%s</>%s\n", operationDisplayName(opts.Operation), target, TargetKindDisplayName(targetKind), versionDisplaySuffix(opts))
-	// verbosef("target kind: %s", targetKind)
-	assets, err := finder.Find()
-	if err != nil {
-		return RunResult{}, err
-	}
-	if templateFinder, ok := finder.(*urltemplate.Finder); ok {
-		opts.URLTemplate.ResolvedVersion = templateFinder.Version
-		opts.URLTemplate.ResolvedVars = templateFinder.Vars()
-		opts.CacheVersion = templateFinder.Version
-	}
-	verbosef("finder assets: %d", len(assets))
 
 	detector, err := r.Service.SelectDetector(&opts)
 	if err != nil {
@@ -158,6 +142,41 @@ func (r *InstallRunner) Run(target string, opts Options) (RunResult, error) {
 	} else if err != nil {
 		return RunResult{}, err
 	}
+	result, err := r.runAssetURL(finder, tool, url, assets, opts, output)
+	if err != nil {
+		return RunResult{}, err
+	}
+	warnUnmatchedRenamePatterns(r.Stderr, opts.RenameFiles, result.ExtractedFiles)
+	return result, nil
+}
+
+// openTarget resolves the finder and its asset list and prints the operation banner.
+func (r *InstallRunner) openTarget(target string, opts *Options, output io.Writer) (Finder, string, []string, error) {
+	finder, tool, err := r.Service.SelectFinder(target, opts)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if opts.CacheName == "" {
+		opts.CacheName = tool
+	}
+	targetKind := DetectTargetKind(target)
+	ccolor.Fprintf(output, "🚀 %s <info>%s</> from <info>%s</>%s\n", operationDisplayName(opts.Operation), target, TargetKindDisplayName(targetKind), versionDisplaySuffix(*opts))
+	assets, err := finder.Find()
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if templateFinder, ok := finder.(*urltemplate.Finder); ok {
+		opts.URLTemplate.ResolvedVersion = templateFinder.Version
+		opts.URLTemplate.ResolvedVars = templateFinder.Vars()
+		opts.CacheVersion = templateFinder.Version
+	}
+	verbosef("finder assets: %d", len(assets))
+	return finder, tool, assets, nil
+}
+
+// runAssetURL downloads, verifies and extracts one selected asset URL. opts is a
+// copy for this asset, so verification state never leaks between assets.
+func (r *InstallRunner) runAssetURL(finder Finder, tool, url string, assets []string, opts Options, output io.Writer) (RunResult, error) {
 	verbosef("selected asset url: %s", url)
 	assetID, assetSize, assetUpdatedAt, assetDigest, _ := assetMetadata(finder, url)
 	if opts.Verify == "" && !opts.Hash && strings.HasPrefix(assetDigest, "sha256:") {
@@ -219,7 +238,6 @@ func (r *InstallRunner) Run(target string, opts Options) (RunResult, error) {
 		if err != nil {
 			return RunResult{}, err
 		}
-		warnUnmatchedRenamePatterns(r.Stderr, opts.RenameFiles, result.ExtractedFiles)
 		return withAssetMetadata(result), nil
 	}
 
@@ -253,7 +271,6 @@ func (r *InstallRunner) Run(target string, opts Options) (RunResult, error) {
 	if err != nil {
 		return RunResult{}, err
 	}
-	warnUnmatchedRenamePatterns(r.Stderr, opts.RenameFiles, result.ExtractedFiles)
 	return withAssetMetadata(result), nil
 }
 

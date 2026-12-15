@@ -680,3 +680,26 @@ func TestMain_InstallTrackTagFlagParses(t *testing.T) {
 	assert.True(t, ok)
 	assert.True(t, opts.TrackTag)
 }
+
+func TestMain_AllAssetsFlagBindsDownloadOnly(t *testing.T) {
+	calls := make([]commandCall, 0, 1)
+	handler := func(name string, options any) error {
+		calls = append(calls, commandCall{name: name, options: options})
+		return nil
+	}
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+
+	err := newApp(handler, &stdout, &stderr).RunWithArgs([]string{"download", "--all-assets", "owner/repo"})
+	assert.NoErr(t, err)
+	assert.Eq(t, 1, len(calls))
+	assert.Eq(t, "download", calls[0].name)
+	opts, ok := calls[0].options.(*DownloadOptions)
+	assert.True(t, ok)
+	assert.True(t, opts.AllAssets)
+	assert.Eq(t, "owner/repo", opts.Target)
+
+	// The batch flag belongs to download only; install must reject it.
+	err = newApp(func(string, any) error { return nil }, &stdout, &stderr).RunWithArgs([]string{"install", "--all-assets", "owner/repo"})
+	assert.Err(t, err)
+}

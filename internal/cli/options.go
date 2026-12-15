@@ -107,6 +107,7 @@ func installOptionsFromDownload(opts *DownloadOptions) install.Options {
 		base.All = true
 	}
 	base.DownloadOnly = opts.File == "" && !opts.All
+	base.AllAssets = opts.AllAssets
 	return base
 }
 
