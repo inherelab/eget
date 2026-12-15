@@ -81,6 +81,18 @@ eget download --extract-all --strip-components 1 --asset "windows,zip" ventoy/Ve
 eget install --to ~/.local/bin/fzf junegunn/fzf
 ```
 
+**Multi-product releases and bundle archives**:
+
+```bash
+# A repo that publishes each product as its own release: follow the oxfmt stream.
+# The repository-wide latest is oxlint_v*, so `--asset oxfmt` alone fails with `asset oxfmt not found`.
+eget install --add --name oxfmt --tag "PRE:oxfmt_" --track-tag oxc-project/oxc
+
+# One release carrying many tools: download the bundle asset and unpack only the listed files.
+eget download --tag "PRE:llvm-" --asset "clang-tools-23,windows-amd64" \
+  --file "clang-format.exe,clang-tidy.exe" --to ./llvm-tools cpp-linter/clang-tools-static-binaries
+```
+
 **Install a SourceForge project**:
 
 ```bash
@@ -413,7 +425,8 @@ The target argument accepted by `install` and `download` can be:
   pattern uses the same grammar as `--asset`: `PRE:` / `SUF:` / `REG:`, while a plain value
   is an anchored prefix (not a substring). A pattern resolves the newest release whose tag
   matches, which is how a monorepo product is followed when the repository-wide `latest`
-  points at a different product, for example `eget install --tag PRE:cua-driver-rs-v trycua/cua`.
+  points at a different product, for example `eget install --tag PRE:cua-driver-rs-v trycua/cua`
+  or `eget install --tag PRE:oxfmt_ oxc-project/oxc`.
   Installing with a pattern records `tag_policy = "pattern"`, so `update` re-resolves the
   newest match. A plain tag is tried as an exact release first, then as an anchored prefix.
   A stable match is preferred; when a product only publishes prereleases (common in a
@@ -429,7 +442,7 @@ The target argument accepted by `install` and `download` can be:
 - `--strip-components N`: Remove `N` leading archive path components when extracting all files, useful for archives that wrap contents in a versioned top-level directory.
 - `--chunk N`: Control HTTP Range chunk concurrency for one downloaded file. `0` means auto, `1` means single-connection download, and values greater than `1` request up to that many chunks.
 - `--quiet`: Reduce normal output.
-- `--select-first`: Select the first asset when multiple candidates remain without prompting.
+- `--select-first`: Select the first asset when multiple candidates remain without prompting. Candidates keep the release's asset order, which is not a version sort: when one release lists several versions of the same tool (for example `clang-format-12` ... `clang-format-23`), narrow the choice with `--asset` such as `--asset clang-format-23` instead of relying on `--select-first` to land on the newest one.
 
 `install` and `download` also support `--prerelease` / `-p` for GitHub targets. With the default latest tag, it selects the newest release including prereleases. When a repository has no stable release at all, the default `latest` also resolves to its newest published release, so the target stays installable and updatable without `-p`; API failures other than that "no stable release" 404 are still reported.
 
