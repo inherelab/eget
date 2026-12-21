@@ -231,6 +231,65 @@ func TestPathGetAndSet(t *testing.T) {
 	}
 }
 
+func TestSetByPathParsesStringArrayLiteral(t *testing.T) {
+	t.Run("toml array literal for install_args", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.niubash.install_args", `["/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"]`)
+		assert.NoErr(t, err)
+
+		want := []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}
+		assert.Eq(t, want, cfg.Packages["niubash"].InstallArgs)
+		got, ok := GetByPath(cfg, "packages.niubash.install_args")
+		assert.True(t, ok)
+		assert.Eq(t, want, got)
+		text, err := dumpConfigString(cfg)
+		assert.NoErr(t, err)
+		assert.Contains(t, text, `install_args = ["/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"]`)
+	})
+
+	t.Run("single quoted array with trailing comma", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.claude.install_args", `['install', 'latest',]`)
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{"install", "latest"}, cfg.Packages["claude"].InstallArgs)
+	})
+
+	t.Run("empty array literal", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.claude.install_args", `[]`)
+		assert.NoErr(t, err)
+		assert.Len(t, cfg.Packages["claude"].InstallArgs, 0)
+	})
+
+	t.Run("legacy comma separated value still works", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.fzf.asset_filters", "linux, amd64")
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{"linux", "amd64"}, cfg.Packages["fzf"].AssetFilters)
+	})
+
+	t.Run("array literal for other string slice field", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.fzf.asset_filters", `["linux", "amd64"]`)
+		assert.NoErr(t, err)
+		assert.Eq(t, []string{"linux", "amd64"}, cfg.Packages["fzf"].AssetFilters)
+	})
+
+	t.Run("invalid array literal returns error", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.niubash.install_args", `["/VERYSILENT",`)
+		assert.Err(t, err)
+		assert.Len(t, cfg.Packages["niubash"].InstallArgs, 0)
+	})
+
+	t.Run("non-string array element returns error", func(t *testing.T) {
+		cfg := NewFile()
+		err := SetByPath(cfg, "packages.niubash.install_args", `[1, 2]`)
+		assert.Err(t, err)
+		assert.Len(t, cfg.Packages["niubash"].InstallArgs, 0)
+	})
+}
+
 func TestDumpConfigStringIncludesCacheMirror(t *testing.T) {
 	cfg := NewFile()
 	cfg.CacheMirror.Enable = boolPtr(true)

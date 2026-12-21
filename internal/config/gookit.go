@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"reflect"
 	"sort"
@@ -204,7 +205,11 @@ func GetByPath(file *File, key string) (any, bool) {
 func SetByPath(file *File, key string, value any) error {
 	originalData, resolvedData := file.Meta.originalData, file.Meta.resolvedData
 	cfg := encodeConfigFile(file)
-	if normalized, ok := normalizePathValue(key, value); ok {
+	normalized, ok, err := normalizePathValue(key, value)
+	if err != nil {
+		return err
+	}
+	if ok {
 		value = normalized
 	}
 	if err := cfg.Set(key, value, true); err != nil {
@@ -248,10 +253,10 @@ func isReservedConfigRootKey(key string) bool {
 	}
 }
 
-func normalizePathValue(key string, value any) (any, bool) {
+func normalizePathValue(key string, value any) (any, bool, error) {
 	text, ok := value.(string)
 	if !ok {
-		return nil, false
+		return nil, false, nil
 	}
 
 	switch pathFieldName(key) {
@@ -260,35 +265,80 @@ func normalizePathValue(key string, value any) (any, bool) {
 			text = "http://" + text
 		}
 		if pathFieldName(key) == "url" {
-			return text, true
+			return text, true, nil
 		}
 		if text != "" && !strings.HasPrefix(text, "http") {
 			text = "http://" + text
 		}
-		return text, true
+		return text, true, nil
 	case "extract_all", "is_gui", "download_only", "quiet", "show_hash", "download_source", "upgrade_only", "disable_ssl", "enable", "enabled", "fallback",
 		"read_only", "allow_mutations", "auto_open", "no_cache_index", "ignore_update":
 		parsed, err := strconv.ParseBool(text)
 		if err != nil {
-			return nil, false
+			return nil, false, nil
 		}
-		return parsed, true
+		return parsed, true, nil
 	case "cache_time", "chunk_concurrency", "batch_concurrency", "timeout", "port":
 		parsed, err := strconv.Atoi(text)
 		if err != nil {
-			return nil, false
+			return nil, false, nil
 		}
-		return parsed, true
+		return parsed, true, nil
 	case "asset_filters", "fallbacks", "ignore_update_packages", "install_args",
 		"list_args", "outdated_args", "upgrade_args", "upgrade_all_args", "allow_host":
-		return splitAndTrim(text), true
+		parsed, err := parseStringSliceValue(text)
+		if err != nil {
+			return nil, false, fmt.Errorf("invalid value for %s: %w", key, err)
+		}
+		return parsed, true, nil
 	case "exclude":
 		if strings.HasPrefix(key, "http_proxy.") {
-			return splitAndTrim(text), true
+			parsed, err := parseStringSliceValue(text)
+			if err != nil {
+				return nil, false, fmt.Errorf("invalid value for %s: %w", key, err)
+			}
+			return parsed, true, nil
 		}
-		return text, true
+		return text, true, nil
 	default:
-		return text, true
+		return text, true, nil
+	}
+}
+
+// parseStringSliceValue accepts either a TOML inline array literal (for
+// example ["/VERYSILENT", "/NORESTART"]) or the legacy comma-separated form.
+func parseStringSliceValue(value string) ([]string, error) {
+	trimmed := strings.TrimSpace(value)
+	if !strings.HasPrefix(trimmed, "[") {
+		return splitAndTrim(value), nil
+	}
+	parsed, err := configutil.ParseTOMLValue(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("parse array literal: %w", err)
+	}
+	items, ok := stringItems(parsed)
+	if !ok {
+		return nil, fmt.Errorf("array literal must contain only strings")
+	}
+	return items, nil
+}
+
+func stringItems(value any) ([]string, bool) {
+	switch items := value.(type) {
+	case []string:
+		return append([]string(nil), items...), true
+	case []any:
+		out := make([]string, 0, len(items))
+		for _, item := range items {
+			text, ok := item.(string)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, text)
+		}
+		return out, true
+	default:
+		return nil, false
 	}
 }
 

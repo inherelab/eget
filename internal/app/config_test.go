@@ -303,6 +303,35 @@ target = "~/.local/bin"
 	}
 }
 
+func TestConfigSetWritesInstallArgsArrayLiteral(t *testing.T) {
+	tmp := t.TempDir()
+	configPath := filepath.Join(tmp, "eget.toml")
+	writeConfigFile(t, configPath, "\n[global]\ntarget = \"~/bin\"\n")
+
+	svc := ConfigService{
+		ConfigPath: configPath,
+		Load: func() (*cfgpkg.File, error) {
+			return cfgpkg.LoadFile(configPath)
+		},
+	}
+
+	input := `["/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"]`
+	assert.NoErr(t, svc.ConfigSet("packages.niubash.install_args", input))
+
+	loaded, err := cfgpkg.LoadFile(configPath)
+	assert.NoErr(t, err)
+	want := []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}
+	assert.Eq(t, want, loaded.Packages["niubash"].InstallArgs)
+
+	value, err := svc.ConfigGet("packages.niubash.install_args")
+	assert.NoErr(t, err)
+	assert.Eq(t, want, value)
+
+	body, err := os.ReadFile(configPath)
+	assert.NoErr(t, err)
+	assert.Contains(t, string(body), `install_args = ["/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"]`)
+}
+
 func TestConfigPathInfo(t *testing.T) {
 	tmp := t.TempDir()
 	configPath := filepath.Join(tmp, "eget.toml")

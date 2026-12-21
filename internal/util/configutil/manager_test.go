@@ -69,3 +69,12 @@ func TestManagerDecodeAndDump(t *testing.T) {
 		assert.Contains(t, buf.String(), "target = \"~/.local/bin\"")
 	})
 }
+
+func TestParseTOMLValue(t *testing.T) {
+	parsed, err := ParseTOMLValue(`["/VERYSILENT", "/NORESTART"]`)
+	assert.NoErr(t, err)
+	assert.Eq(t, []any{"/VERYSILENT", "/NORESTART"}, parsed)
+
+	_, err = ParseTOMLValue(`["/VERYSILENT",`)
+	assert.Err(t, err)
+}
