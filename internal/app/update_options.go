@@ -24,14 +24,38 @@ func optionsFromInstalledEntry(entry storepkg.Entry) install.Options {
 	opts.System, _ = stringOption(entry.Options, "system")
 	opts.SourcePath, _ = stringOption(entry.Options, "source_path")
 	opts.Output, _ = stringOption(entry.Options, "output", "target")
-	opts.OutputExplicit = opts.Output != ""
 	opts.GuiTarget, _ = stringOption(entry.Options, "gui_target")
+	if explicit, ok := boolOption(entry.Options, "output_explicit"); ok {
+		opts.OutputExplicit = explicit
+		if !explicit {
+			// The recorded output was only the resolved default target. Let the
+			// update resolve target/gui_target from the current config again.
+			opts.Output = ""
+		}
+	} else {
+		opts.OutputExplicit = opts.Output != ""
+		// Legacy entries recorded the default target instead of the effective
+		// portable GUI output. When the installed files sit under gui_target,
+		// keep using gui_target on update.
+		if opts.Output != "" && entry.IsGUI &&
+			(entry.InstallMode == "" || entry.InstallMode == install.InstallModePortable) &&
+			opts.GuiTarget != "" && filesWithinDir(entry.ExtractedFiles, opts.GuiTarget) {
+			opts.Output = ""
+			opts.OutputExplicit = false
+		}
+	}
 	opts.InstallMode, _ = stringOption(entry.Options, "install_mode")
+	if opts.InstallMode == "" {
+		opts.InstallMode = entry.InstallMode
+	}
 	opts.ExtractFile, _ = stringOption(entry.Options, "extract_file", "file")
 	opts.Verify, _ = stringOption(entry.Options, "verify")
 	opts.All, _ = boolOption(entry.Options, "all", "extract_all")
 	opts.StripComponents, _ = intOption(entry.Options, "strip_components")
 	opts.IsGUI, _ = boolOption(entry.Options, "is_gui")
+	if !opts.IsGUI {
+		opts.IsGUI = entry.IsGUI
+	}
 	opts.Quiet, _ = boolOption(entry.Options, "quiet")
 	opts.SelectFirst, _ = boolOption(entry.Options, "select_first")
 	opts.DownloadOnly, _ = boolOption(entry.Options, "download_only")
@@ -59,6 +83,23 @@ func optionsFromInstalledEntry(entry storepkg.Entry) install.Options {
 		InstallArgs:         stringSliceOption(entry.Options, "install_args"),
 	}
 	return opts
+}
+
+func filesWithinDir(files []string, dir string) bool {
+	if dir == "" || len(files) == 0 {
+		return false
+	}
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	for _, file := range files {
+		path, err := filepath.Abs(file)
+		if err != nil || !pathWithinOrEqual(root, path) {
+			return false
+		}
+	}
+	return true
 }
 
 func applyUpdateCLIOverrides(base, cli install.Options) install.Options {

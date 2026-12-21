@@ -305,13 +305,14 @@ func versionDisplaySuffix(opts Options) string {
 }
 
 func (r *InstallRunner) extractDownloadedBody(url, tool string, downloaded downloadBodyResult, opts Options, output io.Writer) (RunResult, error) {
+	assetName := firstNonEmpty(downloaded.Filename, assetFilename(url))
+	inferGUIInstallMode(&opts, assetName)
 	if portableGUIArchiveExtractAll(url, opts) {
 		opts.All = true
 	}
 	// Read the file target before extraction, which creates the --to directory
 	// tree for an extract-all run.
 	fileTarget := explicitFileTarget(opts)
-	assetName := firstNonEmpty(downloaded.Filename, assetFilename(url))
 	extractor, err := SelectExtractorAs[Extractor](r.Service, assetName, tool, &opts)
 	if err != nil {
 		return RunResult{}, err

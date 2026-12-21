@@ -92,8 +92,8 @@ func TestSelectExtractorDetectsGUIInstallerBeforeExtraction(t *testing.T) {
 	}{
 		{name: "direct msi", asset: "WinDirStat-x64.msi", wantExtractor: "raw:WinDirStat-x64.msi", wantMode: InstallModeInstaller},
 		{name: "explicit portable", asset: "WinDirStat-x64.msi", opts: Options{InstallMode: InstallModePortable}, wantExtractor: "archive:WinDirStat-x64.msi", wantMode: InstallModePortable},
-		{name: "portable exe", asset: "tool-portable.exe", wantExtractor: "archive:tool-portable.exe"},
-		{name: "archive", asset: "tool.zip", wantExtractor: "archive:tool.zip"},
+		{name: "portable exe", asset: "tool-portable.exe", wantExtractor: "archive:tool-portable.exe", wantMode: InstallModePortable},
+		{name: "archive", asset: "tool.zip", wantExtractor: "archive:tool.zip", wantMode: InstallModePortable},
 		{name: "extract file", asset: "WinDirStat-x64.msi", opts: Options{ExtractFile: "*"}, wantExtractor: "archive:WinDirStat-x64.msi"},
 		{name: "extract all", asset: "WinDirStat-x64.msi", opts: Options{All: true}, wantExtractor: "archive:WinDirStat-x64.msi"},
 	}

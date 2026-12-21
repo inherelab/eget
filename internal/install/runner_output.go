@@ -35,8 +35,9 @@ func portableGUIArchiveExtractAll(assetURL string, opts Options) bool {
 
 // hoistPortableAppBundle moves a macOS *.app bundle that the portable GUI layout
 // put one level below guiTarget (the injected <gui_target>/<name> directory) up to
-// <gui_target>/<App>.app, where macOS expects applications. Any other layout, an
-// existing destination or a failed rename keeps the extracted tree as it is.
+// <gui_target>/<App>.app, where macOS expects applications. On update an existing
+// bundle is moved aside and replaced, so the previous version does not block the
+// new one. Any other layout or a failed move keeps the extracted tree as it is.
 func hoistPortableAppBundle(output, guiTarget string, paths []string) []string {
 	if guiTarget == "" || output == "" || filepath.Clean(output) == filepath.Clean(guiTarget) {
 		return paths
@@ -51,13 +52,12 @@ func hoistPortableAppBundle(output, guiTarget string, paths []string) []string {
 	}
 	src := filepath.Join(output, bundle)
 	dst := filepath.Join(guiTarget, bundle)
-	if _, err := os.Stat(dst); err == nil {
+	if err := installPortableAppBundle(src, dst); err != nil {
 		return paths
 	}
-	if err := os.Rename(src, dst); err != nil {
-		return paths
+	if err := os.Remove(output); err != nil && !os.IsNotExist(err) {
+		verbosef("remove portable GUI staging dir %s: %v", output, err)
 	}
-	_ = os.Remove(output)
 
 	hoisted := make([]string, 0, len(paths))
 	for _, path := range paths {
@@ -69,6 +69,34 @@ func hoistPortableAppBundle(output, guiTarget string, paths []string) []string {
 		hoisted = append(hoisted, filepath.Join(dst, rel))
 	}
 	return hoisted
+}
+
+// installPortableAppBundle moves src to dst, replacing an existing bundle
+// through a sibling .old backup so a failed rename can restore the old app.
+func installPortableAppBundle(src, dst string) error {
+	if _, err := os.Stat(dst); err != nil {
+		if os.IsNotExist(err) {
+			return os.Rename(src, dst)
+		}
+		return err
+	}
+	backup := dst + ".old"
+	if err := os.RemoveAll(backup); err != nil {
+		return err
+	}
+	if err := os.Rename(dst, backup); err != nil {
+		return err
+	}
+	if err := os.Rename(src, dst); err != nil {
+		if rollbackErr := os.Rename(backup, dst); rollbackErr != nil {
+			verbosef("restore app bundle backup %s: %v", backup, rollbackErr)
+		}
+		return err
+	}
+	if err := os.RemoveAll(backup); err != nil {
+		verbosef("remove old app bundle backup %s: %v", backup, err)
+	}
+	return nil
 }
 
 func isExtractAllArchiveAsset(assetURL string) bool {
@@ -261,7 +289,9 @@ func explicitFileTarget(opts Options) string {
 func collectSingleFileOutput(target string, paths []string) ([]string, error) {
 	if len(paths) != 1 {
 		// The extract-all run filled a directory the file target never asked for.
-		_ = os.RemoveAll(target)
+		if err := os.RemoveAll(target); err != nil {
+			verbosef("remove extract-all staging dir %s: %v", target, err)
+		}
 		return nil, fileTargetMultipleFilesError(target, len(paths))
 	}
 	tmp := target + ".eget-extract"

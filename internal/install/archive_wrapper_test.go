@@ -199,6 +199,112 @@ func TestRunPortableGUIArchiveHoistsAppBundleToGuiTarget(t *testing.T) {
 	}
 }
 
+func TestRunPortableGUIArchiveInfersPortableModeForAppBundle(t *testing.T) {
+	assetURL := "https://example.com/kero-2.1.24-darwin-arm64.zip"
+	archive := zipBytes(t, map[string]string{
+		"Kero.app/Contents/Info.plist": "plist",
+		"Kero.app/Contents/MacOS/Kero": "bin",
+	})
+	guiTarget := t.TempDir()
+
+	svc := NewDefaultService(nil, nil)
+	svc.AllDetectorFactory = func() Detector {
+		return &fakeDetector{name: assetURL}
+	}
+	origGetWithOptions := downloadGetWithOptions
+	defer func() { downloadGetWithOptions = origGetWithOptions }()
+	downloadGetWithOptions = func(url string, opts Options) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(bytes.NewReader(archive)),
+		}, nil
+	}
+
+	runner := NewRunner(svc)
+	runner.Stdout = io.Discard
+	runner.Stderr = io.Discard
+	result, err := runner.Run(assetURL, Options{
+		Name:      "kero",
+		GuiTarget: guiTarget,
+		IsGUI:     true,
+	})
+	if err != nil {
+		t.Fatalf("run inferred portable gui app bundle: %v", err)
+	}
+
+	assert.Eq(t, InstallModePortable, result.InstallMode)
+	if _, err := os.Stat(filepath.Join(guiTarget, "Kero.app", "Contents", "Info.plist")); err != nil {
+		t.Fatalf("expected inferred portable app bundle under gui target: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(guiTarget, "kero")); !os.IsNotExist(err) {
+		t.Fatalf("expected the injected <gui_target>/<name> level to be removed, stat err=%v", err)
+	}
+}
+
+func TestRunPortableGUIArchiveReplacesExistingAppBundleOnUpdate(t *testing.T) {
+	assetURL := "https://example.com/kero-2.2.0-darwin-arm64.zip"
+	archive := zipBytes(t, map[string]string{
+		"Kero.app/Contents/Info.plist": "new",
+	})
+	guiTarget := t.TempDir()
+	oldBundle := filepath.Join(guiTarget, "Kero.app")
+	if err := os.MkdirAll(filepath.Join(oldBundle, "Contents"), 0o755); err != nil {
+		t.Fatalf("create old bundle: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(oldBundle, "Contents", "Info.plist"), []byte("old"), 0o644); err != nil {
+		t.Fatalf("write old plist: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(oldBundle, "OldOnly.txt"), []byte("old"), 0o644); err != nil {
+		t.Fatalf("write old extra file: %v", err)
+	}
+
+	svc := NewDefaultService(nil, nil)
+	svc.AllDetectorFactory = func() Detector {
+		return &fakeDetector{name: assetURL}
+	}
+	origGetWithOptions := downloadGetWithOptions
+	defer func() { downloadGetWithOptions = origGetWithOptions }()
+	downloadGetWithOptions = func(url string, opts Options) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(bytes.NewReader(archive)),
+		}, nil
+	}
+
+	runner := NewRunner(svc)
+	runner.Stdout = io.Discard
+	runner.Stderr = io.Discard
+	result, err := runner.Run(assetURL, Options{
+		Name:        "kero",
+		GuiTarget:   guiTarget,
+		IsGUI:       true,
+		InstallMode: InstallModePortable,
+	})
+	if err != nil {
+		t.Fatalf("update portable gui app bundle: %v", err)
+	}
+
+	plist, err := os.ReadFile(filepath.Join(guiTarget, "Kero.app", "Contents", "Info.plist"))
+	if err != nil {
+		t.Fatalf("read updated plist: %v", err)
+	}
+	assert.Eq(t, "new", string(plist))
+	if _, err := os.Stat(filepath.Join(guiTarget, "Kero.app", "OldOnly.txt")); !os.IsNotExist(err) {
+		t.Fatalf("expected old bundle files to be removed, stat err=%v", err)
+	}
+	if _, err := os.Stat(oldBundle + ".old"); !os.IsNotExist(err) {
+		t.Fatalf("expected the temporary .old backup to be removed, stat err=%v", err)
+	}
+	if _, err := os.Stat(filepath.Join(guiTarget, "kero")); !os.IsNotExist(err) {
+		t.Fatalf("expected the injected <gui_target>/<name> level to be removed, stat err=%v", err)
+	}
+	for _, file := range result.ExtractedFiles {
+		if !strings.HasPrefix(file, filepath.Join(guiTarget, "Kero.app")) {
+			t.Fatalf("expected hoisted extracted path, got %q", file)
+		}
+	}
+}
+
 func TestRunPortableGUIArchiveKeepsBundleUnderExplicitOutput(t *testing.T) {
 	assetURL := "https://example.com/kero-2.1.24-darwin-arm64.zip"
 	archive := zipBytes(t, map[string]string{

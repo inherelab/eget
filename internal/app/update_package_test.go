@@ -616,3 +616,45 @@ func TestUpdatePackageSkipsIgnoredPackage(t *testing.T) {
 	assert.Eq(t, "vault", result.Name)
 	assert.Eq(t, 0, len(installer.targets))
 }
+
+func TestUpdatePackagePreservesPortableGUIOutputSemantics(t *testing.T) {
+	installer := &fakeInstallService{}
+	svc := UpdateService{
+		Install: installer,
+		LoadConfig: func() (*cfgpkg.File, error) {
+			return cfgpkg.NewFile(), nil
+		},
+		LoadInstalled: func() (*storepkg.Config, error) {
+			return &storepkg.Config{Installed: map[string]storepkg.Entry{
+				"kero": {
+					Repo:           "unixwin/kero",
+					Tag:            "v1.0.0",
+					IsGUI:          true,
+					InstallMode:    install.InstallModePortable,
+					ExtractedFiles: []string{"/Applications/Kero.app/Contents/Info.plist"},
+					Options: map[string]any{
+						"output":          "/usr/local/bin",
+						"output_explicit": false,
+						"gui_target":      "/Applications",
+						"is_gui":          true,
+					},
+				},
+			}}, nil
+		},
+		LatestInfo: func(target LatestCheckTarget) (LatestInfo, error) {
+			return LatestInfo{Tag: "v1.1.0"}, nil
+		},
+	}
+
+	_, err := svc.UpdatePackage("kero", install.Options{})
+
+	assert.NoErr(t, err)
+	if len(installer.options) != 1 {
+		t.Fatalf("expected one install call, got %#v", installer.options)
+	}
+	opts := installer.options[0]
+	assert.Eq(t, "", opts.Output)
+	assert.False(t, opts.OutputExplicit)
+	assert.True(t, opts.IsGUI)
+	assert.Eq(t, install.InstallModePortable, opts.InstallMode)
+}

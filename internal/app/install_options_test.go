@@ -7,6 +7,7 @@ import (
 	"github.com/gookit/goutil/x/assert"
 	cfgpkg "github.com/inherelab/eget/internal/config"
 	"github.com/inherelab/eget/internal/install"
+	storepkg "github.com/inherelab/eget/internal/installed"
 )
 
 func TestExtractOptionsMapOmitsGuiTargetForCLIInstall(t *testing.T) {
@@ -19,6 +20,99 @@ func TestExtractOptionsMapOmitsGuiTargetForCLIInstall(t *testing.T) {
 		t.Fatalf("expected non-GUI install options to omit gui_target, got %#v", got)
 	}
 	assert.Eq(t, "C:/Users/inhere/.local/bin", got["output"])
+	assert.Eq(t, false, got["output_explicit"])
+}
+
+func TestExtractOptionsMapRecordsExplicitOutput(t *testing.T) {
+	got := extractOptionsMap(install.Options{
+		Output:         "D:/Apps/PicoClaw",
+		OutputExplicit: true,
+		GuiTarget:      "D:/Program/Tools",
+		IsGUI:          true,
+		InstallMode:    install.InstallModePortable,
+	}, true)
+
+	assert.Eq(t, "D:/Apps/PicoClaw", got["output"])
+	assert.Eq(t, true, got["output_explicit"])
+}
+
+func TestOptionsFromInstalledEntryRestoresPortableGUIOutputSemantics(t *testing.T) {
+	t.Run("recorded default output stays implicit", func(t *testing.T) {
+		entry := storepkg.Entry{
+			IsGUI:          true,
+			InstallMode:    install.InstallModePortable,
+			ExtractedFiles: []string{"/Applications/Kero.app/Contents/Info.plist"},
+			Options: map[string]any{
+				"output":          "/usr/local/bin",
+				"output_explicit": false,
+				"gui_target":      "/Applications",
+				"is_gui":          true,
+			},
+		}
+
+		opts := optionsFromInstalledEntry(entry)
+
+		assert.Eq(t, "", opts.Output)
+		assert.False(t, opts.OutputExplicit)
+		assert.True(t, opts.IsGUI)
+		assert.Eq(t, install.InstallModePortable, opts.InstallMode)
+	})
+
+	t.Run("legacy entry under gui target keeps gui target", func(t *testing.T) {
+		entry := storepkg.Entry{
+			IsGUI:          true,
+			InstallMode:    install.InstallModePortable,
+			ExtractedFiles: []string{"/Applications/Kero.app/Contents/Info.plist"},
+			Options: map[string]any{
+				"output":     "/usr/local/bin",
+				"gui_target": "/Applications",
+				"is_gui":     true,
+			},
+		}
+
+		opts := optionsFromInstalledEntry(entry)
+
+		assert.Eq(t, "", opts.Output)
+		assert.False(t, opts.OutputExplicit)
+	})
+
+	t.Run("legacy entry without install mode keeps gui target", func(t *testing.T) {
+		entry := storepkg.Entry{
+			IsGUI:          true,
+			ExtractedFiles: []string{"/Applications/Kero.app/Contents/Info.plist"},
+			Options: map[string]any{
+				"output":     "/usr/local/bin",
+				"gui_target": "/Applications",
+				"is_gui":     true,
+			},
+		}
+
+		opts := optionsFromInstalledEntry(entry)
+
+		assert.Eq(t, "", opts.Output)
+		assert.False(t, opts.OutputExplicit)
+		assert.True(t, opts.IsGUI)
+	})
+
+	t.Run("explicit output stays explicit", func(t *testing.T) {
+		entry := storepkg.Entry{
+			IsGUI:          true,
+			InstallMode:    install.InstallModePortable,
+			ExtractedFiles: []string{"/custom/Kero.app/Contents/Info.plist"},
+			Options: map[string]any{
+				"output":          "/custom",
+				"output_explicit": true,
+				"gui_target":      "/Applications",
+			},
+		}
+
+		opts := optionsFromInstalledEntry(entry)
+
+		assert.Eq(t, "/custom", opts.Output)
+		assert.True(t, opts.OutputExplicit)
+		assert.True(t, opts.IsGUI)
+		assert.Eq(t, install.InstallModePortable, opts.InstallMode)
+	})
 }
 
 func TestExtractOptionsMapKeepsGuiTargetForGUIInstall(t *testing.T) {

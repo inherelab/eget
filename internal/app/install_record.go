@@ -204,6 +204,7 @@ func extractOptionsMap(opts install.Options, isGUI bool) map[string]interface{} 
 	}
 	if opts.Output != "" {
 		recorded["output"] = opts.Output
+		recorded["output_explicit"] = opts.OutputExplicit
 	}
 	if isGUI && opts.GuiTarget != "" {
 		recorded["gui_target"] = opts.GuiTarget

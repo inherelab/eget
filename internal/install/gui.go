@@ -52,6 +52,18 @@ func DetectGUIInstallMode(isGUI bool, fileName string) string {
 	return InstallModePortable
 }
 
+// inferGUIInstallMode fills an empty install mode for a GUI target before
+// extraction. This keeps archive-based GUI apps (such as macOS *.app bundles
+// packaged as zip/tar.gz) on the portable extract-all path instead of treating
+// the archive as a single binary, while direct .exe/.msi assets still default
+// to installer mode.
+func inferGUIInstallMode(opts *Options, filename string) {
+	if opts == nil || !opts.IsGUI || opts.InstallMode != "" || opts.All || opts.ExtractFile != "" {
+		return
+	}
+	opts.InstallMode = DetectGUIInstallMode(true, filename)
+}
+
 func DetectInstallerKind(fileName string) InstallerKind {
 	lower := strings.ToLower(filepath.Base(fileName))
 	switch {
