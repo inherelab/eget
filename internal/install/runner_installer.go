@@ -44,7 +44,11 @@ func (r *InstallRunner) launchGUIInstaller(path string, file ExtractedFile, opts
 	if launcher == nil {
 		launcher = DefaultInstallerLauncher{}
 	}
-	if err := launcher.LaunchInstaller(path, kind, opts.Silent); err != nil {
+	launchOpts := InstallerLaunchOptions{
+		Silent: opts.Silent,
+		Args:   append([]string(nil), opts.URLTemplate.InstallArgs...),
+	}
+	if err := launcher.LaunchInstaller(path, kind, launchOpts); err != nil {
 		return RunResult{}, err
 	}
 	// Asset is left for the caller: it must be the published asset name. The

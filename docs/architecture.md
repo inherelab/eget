@@ -136,6 +136,8 @@ template:<id>
 
 When a package sets `install_action = "run-asset"`, the runner downloads and verifies the selected asset, writes it to the normal download cache or a temporary execution path, and executes that asset directly with `install_args`. This is an install mode for verified installer assets, not a shell-based post-install hook.
 
+GUI installers launched in `install_mode = "installer"` also receive `install_args`: an EXE installer gets them directly, and an MSI appends them after eget's `msiexec /i ... [/qn /norestart]` arguments. `--silent` keeps adding `/qn /norestart` for MSI, while for EXE installers the configured flags are what make the launch unattended.
+
 ## Extraction
 
 Archive extraction supports `zip`, `tar.*`, and system-7z-backed formats.

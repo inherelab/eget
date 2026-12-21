@@ -437,7 +437,7 @@ extract_file = "markview"
 - `checksum_json_path`: `checksum_format = "json"` 时用于提取 checksum 的点分路径，可使用模板变量。
 - `checksum_regex`: 可选 checksum 正则提取。
 - `install_action = "run-asset"`: 下载和 checksum 校验成功后，执行下载到本地的 asset 本身。
-- `install_args`: 传给 `run-asset` 的参数数组。
+- `install_args`: 传给安装器的参数数组。`install_action = "run-asset"` 时传给被执行的 asset；GUI installer 模式下 EXE 安装器直接使用这些参数，MSI 会追加在 `msiexec /i ... [/qn /norestart]` 之后（也可用 TOML 内联数组形式通过 `eget config set` 写入）。
 
 `url_template`、`checksum_url_template` 和 JSON path 模板支持变量：
 

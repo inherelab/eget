@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -31,13 +32,15 @@ type fakeInstallerLauncher struct {
 	path   string
 	kind   InstallerKind
 	silent bool
+	args   []string
 	err    error
 }
 
-func (f *fakeInstallerLauncher) LaunchInstaller(path string, kind InstallerKind, silent bool) error {
+func (f *fakeInstallerLauncher) LaunchInstaller(path string, kind InstallerKind, opts InstallerLaunchOptions) error {
 	f.path = path
 	f.kind = kind
-	f.silent = silent
+	f.silent = opts.Silent
+	f.args = append([]string(nil), opts.Args...)
 	return f.err
 }
 
@@ -61,6 +64,30 @@ func TestLaunchGUIInstallerReturnsInstallerResult(t *testing.T) {
 	}
 }
 
+func TestLaunchGUIInstallerPassesConfiguredInstallArgs(t *testing.T) {
+	launcher := &fakeInstallerLauncher{}
+	runner := &InstallRunner{InstallerLauncher: launcher}
+	file := ExtractedFile{Name: "niubash-setup.exe", ArchiveName: "niubash-setup.exe"}
+	path := filepath.Join(t.TempDir(), "niubash-setup.exe")
+	if err := os.WriteFile(path, []byte("installer"), 0o755); err != nil {
+		t.Fatalf("write installer: %v", err)
+	}
+	wantArgs := []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}
+	_, err := runner.launchGUIInstaller(path, file, Options{
+		IsGUI:  true,
+		Silent: true,
+		URLTemplate: URLTemplateOptions{
+			InstallArgs: wantArgs,
+		},
+	})
+	if err != nil {
+		t.Fatalf("launch gui installer: %v", err)
+	}
+	if !launcher.silent || !reflect.DeepEqual(launcher.args, wantArgs) {
+		t.Fatalf("expected launch options silent=%t args=%#v, got silent=%t args=%#v", true, wantArgs, launcher.silent, launcher.args)
+	}
+}
+
 func TestRunPromptsBeforeLaunchingDetectedInstallerWithoutGUIFlag(t *testing.T) {
 	tmpDir := t.TempDir()
 	path := filepath.Join(tmpDir, "PicoClaw-Setup.exe")
@@ -78,7 +105,9 @@ func TestRunPromptsBeforeLaunchingDetectedInstallerWithoutGUIFlag(t *testing.T) 
 		return true, nil
 	}
 
-	result, err := runner.Run(path, Options{})
+	result, err := runner.Run(path, Options{
+		URLTemplate: URLTemplateOptions{InstallArgs: []string{"/VERYSILENT", "/NORESTART"}},
+	})
 	if err != nil {
 		t.Fatalf("run installer: %v", err)
 	}
@@ -87,6 +116,9 @@ func TestRunPromptsBeforeLaunchingDetectedInstallerWithoutGUIFlag(t *testing.T) 
 	}
 	if launcher.path != path || launcher.kind != InstallerKindEXE {
 		t.Fatalf("unexpected launcher call path=%q kind=%q", launcher.path, launcher.kind)
+	}
+	if !reflect.DeepEqual(launcher.args, []string{"/VERYSILENT", "/NORESTART"}) {
+		t.Fatalf("expected installer args to be passed, got %#v", launcher.args)
 	}
 	if !result.IsGUI || result.InstallMode != InstallModeInstaller {
 		t.Fatalf("expected confirmed installer result, got %#v", result)

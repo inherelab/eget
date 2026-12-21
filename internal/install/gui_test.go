@@ -32,14 +32,14 @@ func TestDetectGUIInstallMode(t *testing.T) {
 }
 
 func TestWindowsInstallerCommand(t *testing.T) {
-	file, args, err := windowsInstallerCommand("C:/Temp/app.msi", InstallerKindMSI, false)
+	file, args, err := windowsInstallerCommand("C:/Temp/app.msi", InstallerKindMSI, InstallerLaunchOptions{})
 	if err != nil {
 		t.Fatalf("msi command: %v", err)
 	}
 	if file != "msiexec.exe" || args != `/i "C:/Temp/app.msi"` {
 		t.Fatalf("unexpected msi command: file=%s args=%s", file, args)
 	}
-	file, args, err = windowsInstallerCommand("C:/Temp/setup.exe", InstallerKindEXE, false)
+	file, args, err = windowsInstallerCommand("C:/Temp/setup.exe", InstallerKindEXE, InstallerLaunchOptions{})
 	if err != nil {
 		t.Fatalf("exe command: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestWindowsInstallerCommand(t *testing.T) {
 }
 
 func TestWindowsInstallerCommandSilentFlags(t *testing.T) {
-	_, silentArgs, err := windowsInstallerCommand(`C:\tmp\app.msi`, InstallerKindMSI, true)
+	_, silentArgs, err := windowsInstallerCommand(`C:\tmp\app.msi`, InstallerKindMSI, InstallerLaunchOptions{Silent: true})
 	if err != nil {
 		t.Fatalf("silent msi command: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestWindowsInstallerCommandSilentFlags(t *testing.T) {
 		t.Fatalf("expected unattended msi flags, got %q", silentArgs)
 	}
 
-	_, plainArgs, err := windowsInstallerCommand(`C:\tmp\app.msi`, InstallerKindMSI, false)
+	_, plainArgs, err := windowsInstallerCommand(`C:\tmp\app.msi`, InstallerKindMSI, InstallerLaunchOptions{})
 	if err != nil {
 		t.Fatalf("interactive msi command: %v", err)
 	}
@@ -66,12 +66,52 @@ func TestWindowsInstallerCommandSilentFlags(t *testing.T) {
 	}
 
 	// EXE installers disagree on flags, so silent leaves them untouched.
-	file, exeArgs, err := windowsInstallerCommand(`C:\tmp\app-setup.exe`, InstallerKindEXE, true)
+	file, exeArgs, err := windowsInstallerCommand(`C:\tmp\app-setup.exe`, InstallerKindEXE, InstallerLaunchOptions{Silent: true})
 	if err != nil {
 		t.Fatalf("exe command: %v", err)
 	}
 	if file != `C:\tmp\app-setup.exe` || exeArgs != "" {
 		t.Fatalf("unexpected exe command: %q %q", file, exeArgs)
+	}
+}
+
+func TestWindowsInstallerCommandInstallArgs(t *testing.T) {
+	file, args, err := windowsInstallerCommand("C:/Temp/niubash-setup.exe", InstallerKindEXE, InstallerLaunchOptions{
+		Args: []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"},
+	})
+	if err != nil {
+		t.Fatalf("exe command: %v", err)
+	}
+	if file != "C:/Temp/niubash-setup.exe" {
+		t.Fatalf("unexpected exe file: %q", file)
+	}
+	if args != `/VERYSILENT /NORESTART /CURRENTUSER /SUPPRESSMSGBOXES` {
+		t.Fatalf("unexpected exe install args: %q", args)
+	}
+
+	_, args, err = windowsInstallerCommand("C:/Temp/niubash-setup.exe", InstallerKindEXE, InstallerLaunchOptions{
+		Args: []string{"/DIR=C:\\Program Files\\Niubash", "", "say \"hi\""},
+	})
+	if err != nil {
+		t.Fatalf("exe quoted args: %v", err)
+	}
+	if args != `"/DIR=C:\Program Files\Niubash" "" "say \"hi\""` {
+		t.Fatalf("unexpected quoted exe args: %q", args)
+	}
+
+	file, args, err = windowsInstallerCommand(`C:\Program Files\My App\app.msi`, InstallerKindMSI, InstallerLaunchOptions{
+		Silent: true,
+		Args:   []string{"ALLUSERS=1", "TARGETDIR=C:\\Program Files\\Target"},
+	})
+	if err != nil {
+		t.Fatalf("msi command: %v", err)
+	}
+	if file != "msiexec.exe" {
+		t.Fatalf("unexpected msi file: %q", file)
+	}
+	want := `/i "C:\Program Files\My App\app.msi" /qn /norestart ALLUSERS=1 "TARGETDIR=C:\Program Files\Target"`
+	if args != want {
+		t.Fatalf("unexpected msi args: got %q want %q", args, want)
 	}
 }
 
@@ -81,7 +121,7 @@ func TestDefaultInstallerLauncherRejectsUnsupportedPlatform(t *testing.T) {
 		goos = "linux"
 	}
 	launcher := DefaultInstallerLauncher{GOOS: goos}
-	if err := launcher.LaunchInstaller("/tmp/app.msi", InstallerKindMSI, false); err == nil {
+	if err := launcher.LaunchInstaller("/tmp/app.msi", InstallerKindMSI, InstallerLaunchOptions{}); err == nil {
 		t.Fatal("expected non-windows msi launcher to fail")
 	}
 }

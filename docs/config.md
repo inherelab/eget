@@ -451,7 +451,7 @@ Fields:
 - `checksum_json_path`: dot path used when `checksum_format = "json"`; template variables are allowed.
 - `checksum_regex`: optional checksum extraction regex.
 - `install_action = "run-asset"`: after download and checksum verification, execute the downloaded asset itself.
-- `install_args`: argument array passed to `run-asset`.
+- `install_args`: argument array passed to the installer. With `install_action = "run-asset"` it is passed to the executed asset; for GUI installers, EXE installers receive the arguments directly and MSI appends them after `msiexec /i ... [/qn /norestart]` (also accepted as a TOML inline array by `eget config set`).
 
 `url_template`, `checksum_url_template`, and JSON path templates support:
 
