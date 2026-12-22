@@ -286,14 +286,14 @@ func normalizePathValue(key string, value any) (any, bool, error) {
 		return parsed, true, nil
 	case "asset_filters", "fallbacks", "ignore_update_packages", "install_args",
 		"list_args", "outdated_args", "upgrade_args", "upgrade_all_args", "allow_host":
-		parsed, err := parseStringSliceValue(text)
+		parsed, err := ParseStringList(text)
 		if err != nil {
 			return nil, false, fmt.Errorf("invalid value for %s: %w", key, err)
 		}
 		return parsed, true, nil
 	case "exclude":
 		if strings.HasPrefix(key, "http_proxy.") {
-			parsed, err := parseStringSliceValue(text)
+			parsed, err := ParseStringList(text)
 			if err != nil {
 				return nil, false, fmt.Errorf("invalid value for %s: %w", key, err)
 			}
@@ -305,9 +305,9 @@ func normalizePathValue(key string, value any) (any, bool, error) {
 	}
 }
 
-// parseStringSliceValue accepts either a TOML inline array literal (for
+// ParseStringList accepts either a TOML inline array literal (for
 // example ["/VERYSILENT", "/NORESTART"]) or the legacy comma-separated form.
-func parseStringSliceValue(value string) ([]string, error) {
+func ParseStringList(value string) ([]string, error) {
 	trimmed := strings.TrimSpace(value)
 	if !strings.HasPrefix(trimmed, "[") {
 		return splitAndTrim(value), nil

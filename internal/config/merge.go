@@ -50,7 +50,7 @@ func MergeInstallOptions(global, repo, pkg Section, cli CLIOverrides) Merged {
 	merged.ArchMap = firstStringMap(nil, pkg.ArchMap, repo.ArchMap, global.ArchMap)
 	merged.ExtMap = firstStringMap(nil, pkg.ExtMap, repo.ExtMap, global.ExtMap)
 	merged.LibcMap = firstStringMap(nil, pkg.LibcMap, repo.LibcMap, global.LibcMap)
-	merged.InstallArgs = firstStrings(nil, pkg.InstallArgs, repo.InstallArgs, global.InstallArgs)
+	merged.InstallArgs = firstStrings(cli.InstallArgs, pkg.InstallArgs, repo.InstallArgs, global.InstallArgs)
 
 	return merged
 }

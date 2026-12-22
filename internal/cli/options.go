@@ -17,6 +17,7 @@ func installOptionsFromInstall(opts *InstallOptions) install.Options {
 	if opts.TrackTag {
 		tagPolicy = "tag"
 	}
+	installArgs, _ := parseInstallArgs(opts.InstallArgs)
 	return install.Options{
 		Tag:                 opts.Tag,
 		TagPolicy:           tagPolicy,
@@ -42,7 +43,17 @@ func installOptionsFromInstall(opts *InstallOptions) install.Options {
 		BatchConcurrencySet: opts.BatchConcurrency >= 0,
 		Asset:               splitAssetFilters(opts.Asset),
 		RenameFiles:         splitRenameFiles(opts.Rename),
+		URLTemplate: install.URLTemplateOptions{
+			InstallArgs: installArgs,
+		},
 	}
+}
+
+func parseInstallArgs(value string) ([]string, error) {
+	if strings.TrimSpace(value) == "" {
+		return nil, nil
+	}
+	return cfgpkg.ParseStringList(value)
 }
 
 func applyGlobalNetworkConfig(opts *install.Options, cfg *cfgpkg.File) {

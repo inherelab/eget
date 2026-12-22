@@ -458,6 +458,7 @@ eget config set global.target ~/.local/bin
 - `--batch N`: 控制 `install --all` 的包任务并发。`0` 表示自动，`1` 表示串行，大于 `1` 表示最多同时处理该数量的包。
 - `--gui`: 按 GUI 应用安装；配合 `--add` 时会持久化 `is_gui = true`。未传 `--gui` 但确认启动疑似安装器时，配合 `--add` 也会持久化 `is_gui = true`。
 - `--install-mode portable|installer`: 覆盖本次 GUI 安装模式。默认情况下，`--gui` 会把最终选中的 `.exe` / `.msi` 当作安装器；文件名包含 `portable` 时自动切换为免安装模式。
+- `--install-args`: 传给 GUI 安装器的额外参数，支持 TOML/JSON 数组字面量（如 `'["/VERYSILENT", "/NORESTART"]'`）或逗号分隔写法。配合 `--add` 时会持久化到包配置的 `install_args`。
 - `--silent`: 无人值守运行 GUI 安装器：MSI 使用 `/qn`，EXE 安装器沿用自身参数（静默参数各家不同，需要时在包配置里用 `install_args` 指定）。
 - `--name`: 指定托管包名；对于单文件可执行资产，也会作为默认输出文件名提示。名称后紧接的版本号 token 会被自动去掉，因此 `--name clang-format` 会把 `clang-format-23_windows-amd64.exe` 安装为 `clang-format.exe`。
 - `--track-tag`: 持久化所选标签，使 `update` 跟随它而不是仓库 `latest`。版本标签会钉住该精确标签；标签模式会重新解析最新匹配。

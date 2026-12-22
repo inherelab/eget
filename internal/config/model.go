@@ -216,6 +216,7 @@ type CLIOverrides struct {
 	TagPolicy        *string
 	Target           *string
 	InstallMode      *string
+	InstallArgs      *[]string
 	UpgradeOnly      *bool
 	Verify           *string
 	DisableSSL       *bool

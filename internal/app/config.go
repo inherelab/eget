@@ -431,6 +431,12 @@ func sectionFromInstallOptions(repo, name string, opts install.Options) cfgpkg.S
 	if opts.IsGUI {
 		section.IsGUI = util.BoolPtr(true)
 	}
+	if opts.InstallMode != "" {
+		section.InstallMode = util.StringPtr(opts.InstallMode)
+	}
+	if len(opts.URLTemplate.InstallArgs) > 0 {
+		section.InstallArgs = append([]string(nil), opts.URLTemplate.InstallArgs...)
+	}
 	if opts.Quiet {
 		section.Quiet = util.BoolPtr(true)
 	}

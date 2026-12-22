@@ -470,6 +470,7 @@ The target argument accepted by `install` and `download` can be:
 - `--batch N`: Control package task concurrency for `install --all`. `0` means auto, `1` means serial, and values greater than `1` process up to that many packages at once.
 - `--gui`: Install as a GUI application; with `--add`, persist `is_gui = true`. Installer-like assets selected without `--gui` prompt before launch and also persist `is_gui = true` when confirmed with `--add`.
 - `--install-mode portable|installer`: Override GUI install mode for this run. By default, `--gui` treats selected `.exe` / `.msi` files as installers unless the selected asset or extracted file name contains `portable`.
+- `--install-args`: Extra arguments for the GUI installer, written as a TOML/JSON array literal such as `'["/VERYSILENT", "/NORESTART"]'`, or comma-separated values. Use with `--add` to persist `install_args` in the package config.
 - `--silent`: Run the GUI installer unattended: MSI uses `/qn`; EXE installers keep their own flags (they differ per project, set them with `install_args` in the package config when needed).
 - `--name`: Override the managed package name; for single executable assets, it also acts as the default output-name hint. A trailing version token after that hint is trimmed, so `--name clang-format` installs `clang-format-23_windows-amd64.exe` as `clang-format.exe`.
 - `--track-tag`: Persist the selected tag so `update` follows it instead of the repository `latest`. A version tag is pinned to that exact tag; a tag pattern re-resolves the newest match.

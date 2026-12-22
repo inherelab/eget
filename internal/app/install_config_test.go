@@ -466,6 +466,31 @@ install_args = ["/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"
 	assert.Eq(t, []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}, runner.opts.URLTemplate.InstallArgs)
 }
 
+func TestInstallTargetAppliesCLIInstallArgsOverride(t *testing.T) {
+	cfg := mustLoadFromString(t, `
+[packages.niubash]
+repo = "unixwin/niubash"
+is_gui = true
+install_args = ["/OLD"]
+`)
+	runner := &fakeRunner{result: RunResult{URL: "https://example.com/niubash-setup.exe", Tool: "niubash"}}
+	svc := Service{
+		Runner: runner,
+		LoadConfig: func() (*cfgpkg.File, error) {
+			return cfg, nil
+		},
+	}
+
+	want := []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}
+	_, err := svc.InstallTarget("niubash", install.Options{
+		IsGUI:       true,
+		InstallMode: install.InstallModeInstaller,
+		URLTemplate: install.URLTemplateOptions{InstallArgs: want},
+	})
+	assert.NoErr(t, err)
+	assert.Eq(t, want, runner.opts.URLTemplate.InstallArgs)
+}
+
 func TestInstallTargetResolvesPkgTemplateShortAlias(t *testing.T) {
 	cfg := mustLoadFromString(t, `
 [pkg_templates.mydev]

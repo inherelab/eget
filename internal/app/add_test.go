@@ -91,6 +91,33 @@ func TestAddPackage(t *testing.T) {
 	assert.Eq(t, "Command-line fuzzy finder", *pkg.Desc)
 }
 
+func TestAddPackagePersistsInstallModeAndArgs(t *testing.T) {
+	tmp := t.TempDir()
+	configPath := filepath.Join(tmp, "eget.toml")
+
+	svc := ConfigService{
+		ConfigPath: configPath,
+		Load: func() (*cfgpkg.File, error) {
+			return cfgpkg.NewFile(), nil
+		},
+		Save: cfgpkg.Save,
+	}
+
+	wantArgs := []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}
+	err := svc.AddPackage("unixwin/niubash", "niubash", install.Options{
+		IsGUI:       true,
+		InstallMode: install.InstallModeInstaller,
+		URLTemplate: install.URLTemplateOptions{InstallArgs: wantArgs},
+	})
+	assert.NoErr(t, err)
+
+	cfg, err := cfgpkg.LoadFile(configPath)
+	assert.NoErr(t, err)
+	pkg := cfg.Packages["niubash"]
+	assert.True(t, pkg.InstallMode != nil && *pkg.InstallMode == install.InstallModeInstaller)
+	assert.Eq(t, wantArgs, pkg.InstallArgs)
+}
+
 func TestAddPackageWithCustomName(t *testing.T) {
 	tmp := t.TempDir()
 	configPath := filepath.Join(tmp, "eget.toml")

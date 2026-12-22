@@ -63,6 +63,61 @@ func TestMain_DownloadGhproxyFlagBindsOption(t *testing.T) {
 	assert.Eq(t, "https://github.com/owner/repo/releases/download/v1.2.3/tool.zip", opts.Target)
 }
 
+func TestMain_InstallBindsInstallArgs(t *testing.T) {
+	calls := make([]commandCall, 0, 1)
+	handler := func(name string, options any) error {
+		calls = append(calls, commandCall{name: name, options: options})
+		return nil
+	}
+
+	literal := `["/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"]`
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	err := newApp(handler, &stdout, &stderr).RunWithArgs([]string{
+		"install", "--add", "--name", "niubash", "--gui", "--asset", "setup",
+		"--install-args", literal, "unixwin/niubash",
+	})
+	assert.NoErr(t, err)
+	assert.Eq(t, 1, len(calls))
+	opts, ok := calls[0].options.(*InstallOptions)
+	assert.True(t, ok)
+	assert.Eq(t, literal, opts.InstallArgs)
+
+	installOpts := installOptionsFromInstall(opts)
+	assert.True(t, installOpts.IsGUI)
+	assert.Eq(t, install.InstallModeInstaller, installOpts.InstallMode)
+	assert.Eq(t, []string{"/VERYSILENT", "/NORESTART", "/CURRENTUSER", "/SUPPRESSMSGBOXES"}, installOpts.URLTemplate.InstallArgs)
+}
+
+func TestMain_InstallRejectsInvalidInstallArgs(t *testing.T) {
+	handler := func(name string, options any) error { return nil }
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	err := newApp(handler, &stdout, &stderr).RunWithArgs([]string{
+		"install", "--install-args", `["/VERYSILENT",`, "owner/repo",
+	})
+	assert.Err(t, err)
+	assert.Contains(t, err.Error(), "--install-args")
+}
+
+func TestMain_InstallBindsCommaSeparatedInstallArgs(t *testing.T) {
+	calls := make([]commandCall, 0, 1)
+	handler := func(name string, options any) error {
+		calls = append(calls, commandCall{name: name, options: options})
+		return nil
+	}
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	err := newApp(handler, &stdout, &stderr).RunWithArgs([]string{
+		"install", "--install-args", "/VERYSILENT, /NORESTART", "owner/repo",
+	})
+	assert.NoErr(t, err)
+	opts := calls[0].options.(*InstallOptions)
+	installOpts := installOptionsFromInstall(opts)
+	assert.Eq(t, []string{"/VERYSILENT", "/NORESTART"}, installOpts.URLTemplate.InstallArgs)
+}
+
 func TestMain_InstallBindsMultipleTargets(t *testing.T) {
 	tests := []struct {
 		name string

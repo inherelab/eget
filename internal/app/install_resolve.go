@@ -210,6 +210,7 @@ func (s Service) resolveInstallOptionsWithConfig(cfg *cfgpkg.File, target string
 		File:             stringOpt(cli.ExtractFile),
 		IsGUI:            boolOpt(cli.IsGUI),
 		InstallMode:      stringOpt(cli.InstallMode),
+		InstallArgs:      stringsOpt(cli.URLTemplate.InstallArgs),
 		Name:             stringOpt(cli.Name),
 		Prerelease:       boolOpt(cli.Prerelease),
 		Quiet:            boolOpt(cli.Quiet),

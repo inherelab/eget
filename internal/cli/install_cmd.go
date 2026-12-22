@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/gookit/gcli/v3"
 	"github.com/inherelab/eget/internal/install"
 )
@@ -12,6 +14,7 @@ type InstallOptions struct {
 	File             string
 	Asset            string
 	Rename           string
+	InstallArgs      string
 	Name             string
 	InstallMode      string
 	StripComponents  int
@@ -43,6 +46,7 @@ func newInstallCmd(handler CommandHandler) (*gcli.Command, func()) {
 		c.StrOpt(&opts.File, "file", "", "", "File to extract, multi use comma split, support glob")
 		c.StrOpt(&opts.Asset, "asset", "a", "", "Asset filter, multi use comma split")
 		c.StrOpt(&opts.Rename, "rename", "", "", "Rename extracted files, comma separated from=to pairs")
+		c.StrOpt(&opts.InstallArgs, "install-args", "", "", "Extra installer arguments: TOML/JSON array literal or comma separated")
 		c.StrOpt(&opts.Name, "name", "", "", "Managed package name when used with --add")
 		c.StrOpt(&opts.InstallMode, "install-mode", "imode", "", "GUI install mode: portable or installer")
 		c.IntOpt(&opts.StripComponents, "strip-components", "", 0, "Strip leading archive path components when extracting all files")
@@ -69,6 +73,9 @@ func newInstallCmd(handler CommandHandler) (*gcli.Command, func()) {
 		}
 		if err := validateRetries(opts.Retries); err != nil {
 			return err
+		}
+		if _, err := parseInstallArgs(opts.InstallArgs); err != nil {
+			return fmt.Errorf("invalid --install-args: %w", err)
 		}
 		mode, err := normalizeInstallMode(opts.InstallMode)
 		if err != nil {
