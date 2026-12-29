@@ -174,6 +174,13 @@ func (r *InstallRunner) openTarget(target string, opts *Options, output io.Write
 	return finder, tool, assets, nil
 }
 
+// pureDownload reports whether this run only saves the downloaded asset as-is.
+// Such a run must never treat the asset as a GUI installer or redirect output to
+// a GUI target, even when the file name looks like *setup*.exe or *.msi.
+func pureDownload(opts Options) bool {
+	return opts.DownloadOnly && opts.ExtractFile == "" && !opts.All
+}
+
 // runAssetURL downloads, verifies and extracts one selected asset URL. opts is a
 // copy for this asset, so verification state never leaks between assets.
 func (r *InstallRunner) runAssetURL(finder Finder, tool, url string, assets []string, opts Options, output io.Writer) (RunResult, error) {
@@ -233,7 +240,7 @@ func (r *InstallRunner) runAssetURL(finder Finder, tool, url string, assets []st
 		ccolor.Fprintln(output, "<success>Checksum verified</>")
 	}
 
-	if opts.DownloadOnly && opts.ExtractFile == "" && !opts.All {
+	if pureDownload(opts) {
 		result, err := r.extractDownloadedBody(url, tool, downloaded, opts, output)
 		if err != nil {
 			return RunResult{}, err
@@ -306,6 +313,12 @@ func versionDisplaySuffix(opts Options) string {
 
 func (r *InstallRunner) extractDownloadedBody(url, tool string, downloaded downloadBodyResult, opts Options, output io.Writer) (RunResult, error) {
 	assetName := firstNonEmpty(downloaded.Filename, assetFilename(url))
+	if pureDownload(opts) {
+		// `eget download` only saves the asset; skip GUI installer detection,
+		// the launch prompt and installer launch even for installer-looking names.
+		opts.IsGUI = false
+		opts.InstallMode = ""
+	}
 	inferGUIInstallMode(&opts, assetName)
 	if portableGUIArchiveExtractAll(url, opts) {
 		opts.All = true
@@ -393,7 +406,7 @@ func (r *InstallRunner) extractDownloadedBody(url, tool string, downloaded downl
 	knownInstallMode := opts.InstallMode
 	if opts.IsGUI && opts.InstallMode == "" {
 		opts.InstallMode = DetectGUIInstallMode(true, selectedName)
-	} else if !opts.All && DetectInstallerKind(selectedName) != InstallerKindUnknown {
+	} else if !opts.All && !pureDownload(opts) && DetectInstallerKind(selectedName) != InstallerKindUnknown {
 		opts.IsGUI = true
 		opts.InstallMode = InstallModeInstaller
 		// Ask only when the installer behaviour is new for this package. A package

@@ -1,6 +1,7 @@
 package install
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 	"os"
@@ -300,6 +301,60 @@ func TestRunExtractAllDoesNotPromptForDetectedInstaller(t *testing.T) {
 	}
 	if len(result.ExtractedFiles) != 1 {
 		t.Fatalf("expected extracted file, got %#v", result.ExtractedFiles)
+	}
+}
+
+func TestRunDownloadOnlySavesInstallerLookingAssetWithoutPromptOrLaunch(t *testing.T) {
+	tests := []struct {
+		name     string
+		fileName string
+		opts     Options
+	}{
+		{name: "detected setup exe", fileName: "DiskButler_0.9.0_x64-setup.exe"},
+		{name: "detected installer exe", fileName: "Winhance.Installer.exe"},
+		{name: "detected msi", fileName: "PowerShell-7.6.3-win-x64.msi"},
+		{name: "configured gui installer", fileName: "GoNavi-0.7.7-Windows-Amd64.exe", opts: Options{IsGUI: true, InstallMode: InstallModeInstaller}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := []byte("installer-bytes")
+			origGetWithOptions := downloadGetWithOptions
+			defer func() { downloadGetWithOptions = origGetWithOptions }()
+			downloadGetWithOptions = func(url string, opts Options) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewReader(body)),
+				}, nil
+			}
+
+			launcher := &fakeInstallerLauncher{}
+			runner := NewRunner(NewDefaultService(nil, nil))
+			runner.InstallerLauncher = launcher
+			runner.Stdout = io.Discard
+			runner.Stderr = io.Discard
+			runner.ConfirmLaunchInstaller = func(file string) (bool, error) {
+				t.Fatalf("download-only must not prompt to launch %q", file)
+				return false, nil
+			}
+
+			outputDir := t.TempDir()
+			opts := tt.opts
+			opts.DownloadOnly = true
+			opts.Output = outputDir
+			opts.OutputExplicit = true
+
+			result, err := runner.Run("https://example.com/"+tt.fileName, opts)
+			assert.NoErr(t, err)
+			assert.Eq(t, "", launcher.path)
+			assert.False(t, result.IsGUI)
+			assert.Eq(t, "", result.InstallMode)
+			assert.Eq(t, 1, len(result.ExtractedFiles))
+			saved := result.ExtractedFiles[0]
+			assert.Eq(t, outputDir, filepath.Dir(saved))
+			data, err := os.ReadFile(saved)
+			assert.NoErr(t, err)
+			assert.Eq(t, body, data)
+		})
 	}
 }
 
